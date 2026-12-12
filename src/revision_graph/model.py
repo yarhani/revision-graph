@@ -1,0 +1,150 @@
+"""Data model for revision-graph.
+ 
+This module only defines data. It does no parsing, rendering or validation:
+the parser (and validate.py) are responsible for building only valid Courses.
+"""
+ 
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import ClassVar
+
+# --------------------------------------------------------------------------
+# Items
+# --------------------------------------------------------------------------
+
+@dataclass(kw_only=True)
+class Item:
+    """Fields shared by every item in the notes."""
+    label: ClassVar[str]          # type label used in the Markdown format
+ 
+    id: str
+    num: str                       # e.g. "A0/4.2.1"
+    line: int                      # line in the source file, for diagnostics
+    aliases: list[str] = field(default_factory=list)
+    shaky: bool = False
+    notes: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(kw_only=True)
+class Definition(Item):
+    label: ClassVar[str] = "D"
+ 
+    conditions: list[str] = field(default_factory=list)
+    statement: str
+
+@dataclass(kw_only=True)
+class Clause:
+    conditions: list[str] = field(default_factory=list)   # the `if`, then each `andif`
+    conclusions: list[str] = field(default_factory=list)                                         # the `then`
+ 
+ 
+@dataclass(kw_only=True)
+class Fact(Item):
+    """A result to know without proof."""
+ 
+    label: ClassVar[str] = "F"
+ 
+    clauses: list[Clause] = field(default_factory=list)                                         # `then`
+    proof_notes: list[str] = field(default_factory=list)
+
+ 
+@dataclass(kw_only=True)
+class Proposition(Item):
+    """A result whose proof must be learnt."""
+ 
+    label: ClassVar[str] = "P"
+ 
+    clauses: list[Clause] = field(default_factory=list)
+    proof_steps: list[str] = field(default_factory=list)
+ 
+
+@dataclass(kw_only=True)
+class Counterexample(Item):
+    label: ClassVar[str] = "C"
+
+    statement: str
+    proof_steps: list[str] = field(default_factory=list)    
+
+
+@dataclass(kw_only=True)
+class Technique(Item):
+    label: ClassVar[str] = "X"
+ 
+    description: str
+ 
+ 
+@dataclass(kw_only=True)
+class Application(Item):
+    label: ClassVar[str] = "A"
+ 
+    statement: str
+    proof_steps: list[str] = field(default_factory=list)
+  
+ 
+ITEM_CLASSES: dict[str, type[Item]] = {
+    cls.label: cls
+    for cls in (Definition, Fact, Proposition, Counterexample, Technique, Application)
+}
+
+    
+# --------------------------------------------------------------------------
+# Links
+# --------------------------------------------------------------------------
+ 
+class ConnectionType(Enum):
+    CONDITION = "c"
+    CONCLUSION = "m"
+    PROOF = "p"
+    WELL_DEFINEDNESS = "w"
+    TECHNIQUE_JUSTIFICATION = "t"
+    CANONICAL_APPLICATION = "a"
+    NECESSITY_OF_CONDITION = "n"
+    SIMILARITY_OF_PROOF = "s"
+ 
+ 
+# Permitted (source types, target types) for each connection type; mirrors the spec table.
+ALLOWED: dict[ConnectionType, tuple[tuple[type[Item], ...], tuple[type[Item], ...]]] = {
+    ConnectionType.CONDITION:           ((Definition,), (Definition, Proposition, Fact)),
+    ConnectionType.CONCLUSION:          ((Definition,), (Proposition, Fact)),
+    ConnectionType.PROOF:               ((Definition, Proposition, Fact, Technique),
+                                   (Proposition, Fact, Counterexample, Application)),
+    ConnectionType.WELL_DEFINEDNESS:    ((Proposition,), (Definition,)),
+    ConnectionType.TECHNIQUE_JUSTIFICATION:           ((Proposition,), (Technique,)),
+    ConnectionType.CANONICAL_APPLICATION:   ((Technique,), (Application,)),
+    ConnectionType.NECESSITY_OF_CONDITION: ((Proposition, Fact), (Counterexample,)),
+    ConnectionType.SIMILARITY_OF_PROOF:       ((Proposition,), (Proposition,)),
+}
+ 
+SYMMETRIC: frozenset[ConnectionType] = frozenset({ConnectionType.SIMILARITY_OF_PROOF})
+ 
+ 
+@dataclass(frozen=True)
+class Connection:
+    source: str                    # id of the prerequisite (arrow tail), as in the spec's "From"
+    target: str                    # id of the item that uses it (arrow head), the spec's "To"
+    label: ConnectionType
+    line: int                      # where the connection was created, for diagnostics
+ 
+ 
+# --------------------------------------------------------------------------
+# Course
+# --------------------------------------------------------------------------
+ 
+@dataclass
+class Course:
+    """All items and connections from one lecture-notes file. Holds data only."""
+ 
+    code: str                      # e.g. "A8"
+    items: dict[str, Item] = field(default_factory=dict)
+    connections: list[Connection] = field(default_factory=list)
+ 
+    def dependants(self, item_id: str) -> list[str]:
+        """Items that item_id points to, i.e. that use it (symmetric Connections excluded)."""
+        return [
+            connection.target
+            for connection in self.connections
+            if connection.source == item_id and connection.label not in SYMMETRIC
+        ]
