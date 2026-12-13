@@ -1,6 +1,8 @@
 import re
 from dataclasses import dataclass
 
+MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
+
 
 @dataclass(kw_only=True)
 class LabeledLine:
@@ -10,7 +12,7 @@ class LabeledLine:
 
 
 def classify(line_text: str) -> str:
-    """Return a label for one line: 'blank', 'metadata_heading', 'fence', 'section_heading', 
+    """Return a label for one line: 'blank', 'metadata_heading', 'code_fence', 'section_heading', 
     'item_heading', 'item_fields', 'item_opener', 'item_bullet', 'item_step', or 'unknown'.
     """
     
@@ -19,7 +21,7 @@ def classify(line_text: str) -> str:
     if line_text.lower().startswith('# metadata'):
         return 'metadata_heading'
     if line_text.startswith('```'):
-        return 'fence'
+        return 'code_fence'
     if line_text.startswith('# '):
         return 'section_heading'
     if line_text.startswith('## '):
@@ -40,20 +42,27 @@ def label_lines(lines: list[str]) -> list[LabeledLine]:
     """
     
     labeled_lines = []
-    fence_mode = False
+    in_code_block = False
+    in_math_block = False
     
     for num, text in enumerate(lines, start=1):
         label = classify(text)
 
-        if label == 'fence': 
-            fence_mode = not fence_mode
-            labeled_line = LabeledLine(line_num=num, label=label, text=text)
-        elif fence_mode:
-            labeled_line = LabeledLine(line_num=num, label='fenced_text', text=text)
-        else:
-            labeled_line = LabeledLine(line_num=num, label=label, text=text)
-
+        if in_code_block and label != 'code_fence':
+            label = 'code_text'
+        if in_math_block:
+            label = 'math_text'
+        if label == 'unknown' and text.strip(" \t").startswith("$$") and text.strip(" \t").endswith("$$"): 
+            label = 'math_text'
+     
+        labeled_line = LabeledLine(line_num=num, label=label, text=text)
         labeled_lines.append(labeled_line)
+
+        if label == 'code_fence': 
+            in_code_block = not in_code_block        
+        if len(MATH_BLOCK_DELIM.findall(text.strip(" \t"))) % 2 == 1: 
+            in_math_block = not in_math_block
+        
     return labeled_lines
 
 
