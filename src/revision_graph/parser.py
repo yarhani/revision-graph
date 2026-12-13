@@ -24,7 +24,9 @@ def classify(line_text: str) -> str:
         return 'section_heading'
     if line_text.startswith('## '):
         return 'item_heading'
-    if line_text.startswith(('num:', 'aliases:')):
+    if line_text.lower().startswith(('num:', 'aliases:', 'follows from:', 'checks condition:', 'similar proof:', 'check:')):
+        return 'item_fields'
+    if line_text.lower().rstrip(" \t") in {'def', 'definition', 'if', 'andif', 'then', 'proof', 'note', 'warn', 'warning'}:
         return 'item_opener'
     if re.match(r"^([\t ]*)[-*+] ", line_text):
         return 'item_bullet'
