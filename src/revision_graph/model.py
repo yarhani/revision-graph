@@ -21,7 +21,7 @@ class Item:
     id: str
     line: int                      # line in the source file, for diagnostics
     
-    num: str = ''                       # e.g. "A0/4.2.1"
+    num: str = ""                       # e.g. "A0/4.2.1"
     aliases: list[str] = field(default_factory=list)
     shaky: bool = False
     notes: list[str] = field(default_factory=list)
@@ -33,7 +33,7 @@ class Definition(Item):
     label: ClassVar[str] = "D"
  
     conditions: list[str] = field(default_factory=list)
-    statement: str = ''
+    statement: str = ""
 
 @dataclass(kw_only=True)
 class Clause:
