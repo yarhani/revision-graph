@@ -18,10 +18,10 @@ from typing import ClassVar
 class Item:
     """Fields shared by every item in the notes."""
     label: ClassVar[str]          # type label used in the Markdown format
- 
     id: str
-    num: str                       # e.g. "A0/4.2.1"
     line: int                      # line in the source file, for diagnostics
+    
+    num: str = ''                       # e.g. "A0/4.2.1"
     aliases: list[str] = field(default_factory=list)
     shaky: bool = False
     notes: list[str] = field(default_factory=list)
@@ -33,7 +33,7 @@ class Definition(Item):
     label: ClassVar[str] = "D"
  
     conditions: list[str] = field(default_factory=list)
-    statement: str
+    statement: str = ''
 
 @dataclass(kw_only=True)
 class Clause:
