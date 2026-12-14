@@ -18,7 +18,7 @@ def classify(line_text: str) -> str:
     
     if line_text.strip() == '':
         return 'blank'
-    if line_text.lower().startswith('# metadata'):
+    if line_text.lower().rstrip().startswith('# metadata'):
         return 'metadata_heading'
     if line_text.startswith('```'):
         return 'code_fence'
