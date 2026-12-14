@@ -19,7 +19,7 @@ class Item:
     """Fields shared by every item in the notes."""
     label: ClassVar[str]          # type label used in the Markdown format
     id: str
-    line: int                      # line in the source file, for diagnostics
+    line_num: int                      # line in the source file, for diagnostics
     
     num: str = ""                       # e.g. "A0/4.2.1"
     aliases: list[str] = field(default_factory=list)
