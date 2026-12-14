@@ -2,6 +2,16 @@ import re
 from dataclasses import dataclass
 
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
+FIELD_NAMES = {"num:": "num", "aliases:": "aliases", "follows from:": "follows_from",
+    "checks condition:": "checks_condition", "similar proof:": "similar_proof", "check:": "check"}
+OPENER_NAMES = {
+    **{name: name for name in ("def", "andif", "then", "proof", "note", "warn")},
+    "if": "if_",
+    "andif": "if_",
+    "definition": "def",
+    "warning": "warn"
+}
+
 
 
 @dataclass(kw_only=True)
@@ -11,30 +21,33 @@ class LabeledLine:
     text: str
 
 
+
+# Label each line by the type of data it contains
+
 def classify(line_text: str) -> str:
-    """Return a label for one line: 'blank', 'metadata_heading', 'code_fence', 'section_heading', 
+    """Return a label for one line: 'blank', 'metadata_heading', 'code_fence', 'section_heading',
     'item_heading', 'item_fields', 'item_opener', 'item_bullet', 'item_step', or 'unknown'.
     """
-    
-    if line_text.strip() == '':
-        return 'blank'
-    if line_text.lower().rstrip().startswith('# metadata'):
-        return 'metadata_heading'
-    if line_text.startswith('```'):
-        return 'code_fence'
-    if line_text.startswith('# '):
-        return 'section_heading'
-    if line_text.startswith('## '):
-        return 'item_heading'
-    if line_text.lower().startswith(('num:', 'aliases:', 'follows from:', 'checks condition:', 'similar proof:', 'check:')):
-        return 'item_fields'
-    if line_text.lower().rstrip(" \t") in {'def', 'definition', 'if', 'andif', 'then', 'proof', 'note', 'warn', 'warning'}:
-        return 'item_opener'
+
+    if line_text.strip() == "":
+        return "blank"
+    if line_text.lower().rstrip().startswith("# metadata"):
+        return "metadata_heading"
+    if line_text.startswith("```"):
+        return "code_fence"
+    if line_text.startswith("# "):
+        return "section_heading"
+    if line_text.startswith("## "):
+        return "item_heading"
+    if line_text.lower().startswith(tuple(FIELD_NAMES)):
+        return "item_fields"
+    if line_text.lower().rstrip(" \t") in OPENER_NAMES:
+        return "item_opener"
     if re.match(r"^([\t ]*)[-*+] ", line_text):
-        return 'item_bullet'
+        return "item_bullet"
     if re.match(r"^([\t ]*)\d+[.)] ", line_text):
-        return 'item_step'
-    return 'unknown'
+        return "item_step"
+    return "unknown"
 
 
 def label_lines(lines: list[str]) -> list[LabeledLine]:
