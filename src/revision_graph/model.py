@@ -21,7 +21,7 @@ class Item:
     id: str
     line_num: int                      # line in the source file, for diagnostics
     
-    num: str = ""                       # e.g. "A0/4.2.1"
+    num: str | None = None                       # e.g. "A0/4.2.1"
     aliases: list[str] = field(default_factory=list)
     shaky: bool = False
     notes: list[str] = field(default_factory=list)
@@ -82,11 +82,21 @@ class Application(Item):
  
     statement: str
     proof_steps: list[str] = field(default_factory=list)
-  
+
+
+@dataclass(kw_only=True)
+class Unknown(Item):
+    letter: ClassVar[str] = "?"
+
+    clauses: list[Clause] = field(default_factory=list)
+    statement: str
+    proof_steps: list[str] = field(default_factory=list)
+    description: str
+
  
 ITEM_CLASSES: dict[str, type[Item]] = {
     cls.letter: cls
-    for cls in (Definition, Fact, Proposition, Counterexample, Technique, Application)
+    for cls in (Definition, Fact, Proposition, Counterexample, Technique, Application, Unknown)
 }
 
     
