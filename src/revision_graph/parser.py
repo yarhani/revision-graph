@@ -1,5 +1,8 @@
+from calendar import c
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from . import model
+from enum import Enum
 
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
 FIELD_NAMES = {"num:": "num", "aliases:": "aliases", "follows from:": "follows_from",
@@ -11,7 +14,7 @@ OPENER_NAMES = {
     "definition": "def",
     "warning": "warn"
 }
-
+ITEM_HEADING = re.compile(r"^## ([A-Z])(?: (\S+))? *$")
 
 
 @dataclass(kw_only=True)
@@ -20,6 +23,26 @@ class LabeledLine:
     label: str
     text: str
 
+
+class Severity(Enum):
+    ERROR = "error"
+    WARNING = "warning"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Diagnostic:
+    line: int
+    severity: Severity
+    message: str
+    
+
+@dataclass
+class ParseState:
+    current_section: str | None = None
+    current_item: model.Item | None = None
+    current_opener: str | None = None
+    items: dict[str, model.Item] = field(default_factory=dict)
+    diagnostics: list[Diagnostic] = field(default_factory=list)
 
 
 # Label each line by the type of data it contains
@@ -50,7 +73,7 @@ def classify(line_text: str) -> str:
     return "unknown"
 
 
-# Replace labeled_lines.append(record) with yield record, and remove the list. The function then hands over one record at a time, as each line is labelled, and the storing stage pulls each record as soon as it is produced:
+# TODO: Replace labeled_lines.append(record) with yield record, and remove the list. The function then hands over one record at a time, as each line is labelled, and the storing stage pulls each record as soon as it is produced:
 # for record in label_lines(lines):
 #    handle_line(record, state)
 def label_lines(lines: list[str]) -> list[LabeledLine]:
@@ -82,13 +105,91 @@ def label_lines(lines: list[str]) -> list[LabeledLine]:
     return labeled_lines
 
 
+# Store the data in each line to the appropriate place
+
+def handle_section_heading(labeled_line: LabeledLine) -> None:
+    pass
+    
+
+def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
+    """Create the item for a '## X id' heading and make it the current item.
+
+    Problems are reported, but an item is always created where possible,
+    so that the lines under the heading have somewhere to go.
+    """
+
+    line_text = labeled_line.text
+    m = ITEM_HEADING.match(line_text)
+
+    # classify() should only label lines that match ITEM_HEADING,
+    # so this means the two tests disagree.
+    if m is None:
+        state.diagnostics.append(
+            Diagnostic(line=labeled_line.line_num, severity=Severity.ERROR, 
+                message=f"malformed item heading {line_text!r}")
+        )
+        return
+
+    letter, item_id = m.groups()
+
+    # If there is no ID, treat the node as a draft. Give it a 
+    # unique placeholder ID; drafts are kept out of the graph.
+    if item_id is None:
+        item_id = f"draft#{labeled_line.line_num}"
+
+    # Keep parsing with the placeholder class, so that later lines are
+    # still checked; the error stops the model from being built.
+    if letter not in model.ITEM_CLASSES:
+        state.diagnostics.append(
+            Diagnostic(line=labeled_line.line_num, severity=Severity.ERROR, 
+                message=f"unknown type letter {letter!r}; expected one of {', '.join(model.ITEM_CLASSES)}")
+        )
+        letter = "?" 
+
+    # Rename rather than skip, so the duplicate's content stays visible.
+    # Line numbers are unique and real IDs never contain '#'.        
+    if item_id in state.items:
+        new_id = f"{item_id}#{labeled_line.line_num}"
+        state.diagnostics.append(
+            Diagnostic(line=labeled_line.line_num, severity=Severity.WARNING, 
+                message=f"duplicate ID {item_id!r}; renamed to {new_id!r}")
+        )
+        item_id = new_id
+
+    cls = model.ITEM_CLASSES[letter]
+
+    state.current_item = cls(id=item_id, line_num=labeled_line.line_num)
+    state.items[item_id] = state.current_item
+
+
+def handle_item_fields():
+    pass
+def handle_item_opener():
+
+    pass
+
+def handle_item_bullet():
+    pass
+
+def handle_item_step():
+    pass
+
+def handle_line(labeled_line: LabeledLine, state: str) -> None:
+    pass
+
+
+
+
+
 def parse_file(path: str) -> list[LabeledLine]:
     """Return a list of labeled lines of a given file
     """
-    
+
     with open(path, encoding="utf-8") as document:
-        return label_lines(document.read().splitlines())
-    
+        labeled_lines = label_lines(document.read().splitlines())
+        items_collection = []
+        
+
 
 # Debugging entry point: print each line's number, label and text.
 # Usage: python3 -m src.revision_graph.parser path/to/notes.md
