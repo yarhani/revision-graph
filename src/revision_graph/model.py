@@ -17,7 +17,7 @@ from typing import ClassVar
 @dataclass(kw_only=True)
 class Item:
     """Fields shared by every item in the notes."""
-    label: ClassVar[str]          # type label used in the Markdown format
+    letter: ClassVar[str]          # type letter used in the Markdown format
     id: str
     line_num: int                      # line in the source file, for diagnostics
     
@@ -30,7 +30,7 @@ class Item:
 
 @dataclass(kw_only=True)
 class Definition(Item):
-    label: ClassVar[str] = "D"
+    letter: ClassVar[str] = "D"
  
     conditions: list[str] = field(default_factory=list)
     statement: str = ""
@@ -45,7 +45,7 @@ class Clause:
 class Fact(Item):
     """A result to know without proof."""
  
-    label: ClassVar[str] = "F"
+    letter: ClassVar[str] = "F"
  
     clauses: list[Clause] = field(default_factory=list)                                         # `then`
     proof_notes: list[str] = field(default_factory=list)
@@ -55,7 +55,7 @@ class Fact(Item):
 class Proposition(Item):
     """A result whose proof must be learnt."""
  
-    label: ClassVar[str] = "P"
+    letter: ClassVar[str] = "P"
  
     clauses: list[Clause] = field(default_factory=list)
     proof_steps: list[str] = field(default_factory=list)
@@ -63,7 +63,7 @@ class Proposition(Item):
 
 @dataclass(kw_only=True)
 class Counterexample(Item):
-    label: ClassVar[str] = "C"
+    letter: ClassVar[str] = "C"
 
     statement: str
     proof_steps: list[str] = field(default_factory=list)    
@@ -71,21 +71,21 @@ class Counterexample(Item):
 
 @dataclass(kw_only=True)
 class Technique(Item):
-    label: ClassVar[str] = "X"
+    letter: ClassVar[str] = "X"
  
     description: str
  
  
 @dataclass(kw_only=True)
 class Application(Item):
-    label: ClassVar[str] = "A"
+    letter: ClassVar[str] = "A"
  
     statement: str
     proof_steps: list[str] = field(default_factory=list)
   
  
 ITEM_CLASSES: dict[str, type[Item]] = {
-    cls.label: cls
+    cls.letter: cls
     for cls in (Definition, Fact, Proposition, Counterexample, Technique, Application)
 }
 
@@ -125,7 +125,7 @@ SYMMETRIC: frozenset[ConnectionType] = frozenset({ConnectionType.SIMILARITY_OF_P
 class Connection:
     source: str                    # id of the prerequisite (arrow tail), as in the spec's "From"
     target: str                    # id of the item that uses it (arrow head), the spec's "To"
-    label: ConnectionType
+    letter: ConnectionType
     line: int                      # where the connection was created, for diagnostics
  
  
@@ -146,5 +146,5 @@ class Course:
         return [
             connection.target
             for connection in self.connections
-            if connection.source == item_id and connection.label not in SYMMETRIC
+            if connection.source == item_id and connection.letter not in SYMMETRIC
         ]
