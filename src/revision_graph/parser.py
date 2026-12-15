@@ -106,6 +106,10 @@ def label_lines(lines: list[str]) -> list[LabeledLine]:
 
 
 # Store the data in each line to the appropriate place
+def report(state: ParseState, line: int, severity: Severity, message: str) -> None:
+    """Record a problem found while parsing."""
+    state.diagnostics.append(Diagnostic(line=line, severity=severity, message=message))
+
 
 def handle_section_heading(labeled_line: LabeledLine) -> None:
     pass
@@ -124,40 +128,29 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     # classify() should only label lines that match ITEM_HEADING,
     # so this means the two tests disagree.
     if m is None:
-        state.diagnostics.append(
-            Diagnostic(line=labeled_line.line_num, severity=Severity.ERROR, 
-                message=f"malformed item heading {line_text!r}")
-        )
+        report(state, labeled_line.line_num, Severity.ERROR, f"malformed item heading {line_text!r}")
         return
-
     letter, item_id = m.groups()
+
+    # Keep parsing with the placeholder class, so that later lines are
+    # still checked; the error stops the model from being built.
+    if letter not in model.ITEM_CLASSES:
+        report(state, labeled_line.line_num, Severity.ERROR, f"unknown type letter {letter!r}; expected one of {', '.join(model.ITEM_CLASSES)}")
+        letter = "?" 
 
     # If there is no ID, treat the node as a draft. Give it a 
     # unique placeholder ID; drafts are kept out of the graph.
     if item_id is None:
         item_id = f"draft#{labeled_line.line_num}"
 
-    # Keep parsing with the placeholder class, so that later lines are
-    # still checked; the error stops the model from being built.
-    if letter not in model.ITEM_CLASSES:
-        state.diagnostics.append(
-            Diagnostic(line=labeled_line.line_num, severity=Severity.ERROR, 
-                message=f"unknown type letter {letter!r}; expected one of {', '.join(model.ITEM_CLASSES)}")
-        )
-        letter = "?" 
-
     # Rename rather than skip, so the duplicate's content stays visible.
     # Line numbers are unique and real IDs never contain '#'.        
     if item_id in state.items:
         new_id = f"{item_id}#{labeled_line.line_num}"
-        state.diagnostics.append(
-            Diagnostic(line=labeled_line.line_num, severity=Severity.WARNING, 
-                message=f"duplicate ID {item_id!r}; renamed to {new_id!r}")
-        )
+        report(state, labeled_line.line_num, Severity.WARNING, f"duplicate ID {item_id!r}; renamed to {new_id!r}")
         item_id = new_id
 
     cls = model.ITEM_CLASSES[letter]
-
     state.current_item = cls(id=item_id, line_num=labeled_line.line_num)
     state.items[item_id] = state.current_item
 
