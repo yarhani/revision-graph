@@ -111,9 +111,14 @@ def report(state: ParseState, line: int, severity: Severity, message: str) -> No
     state.diagnostics.append(Diagnostic(line=line, severity=severity, message=message))
 
 
-def handle_section_heading(labeled_line: LabeledLine) -> None:
-    pass
-    
+def handle_section_heading(labeled_line: LabeledLine, state: ParseState) -> None:
+    """Make a '# CODE Title' heading's code the current section.
+
+    Items that follow belong to this section until the next section
+    heading.
+    """    
+    state.current_section = labeled_line.text.removeprefix("# ").strip()
+
 
 def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     """Create the item for a '## X id' heading and make it the current item.
@@ -152,7 +157,7 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
         item_id = new_id
 
     cls = model.ITEM_CLASSES[letter]
-    state.current_item = cls(id=item_id, line_num=labeled_line.line_num)
+    state.current_item = cls(id=item_id, line_num=labeled_line.line_num, section=state.current_section)
     state.items[item_id] = state.current_item
 
 
