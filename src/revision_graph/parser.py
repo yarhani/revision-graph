@@ -2,7 +2,7 @@ from calendar import c
 from logging import raiseExceptions
 import re
 from dataclasses import dataclass, field
-from . import model
+from .model import Item, Opener, Clause, ITEM_CLASSES, HAS_CLAUSES, OPENER_WORDS, ALLOWED_OPENERS
 from enum import Enum
 
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
@@ -33,9 +33,9 @@ class Diagnostic:
 @dataclass
 class ParseState:
     current_section: str | None = None
-    current_item: model.Item | None = None
-    current_opener: model.Opener | None = None
-    items: dict[str, model.Item] = field(default_factory=dict)
+    current_item: Item | None = None
+    current_opener: Opener | None = None
+    items: dict[str, Item] = field(default_factory=dict)
     diagnostics: list[Diagnostic] = field(default_factory=list)
 
 
@@ -58,7 +58,7 @@ def classify(line_text: str) -> str:
         return "item_heading"
     if line_text.lower().startswith(tuple(FIELD_NAMES)):
         return "item_fields"
-    if line_text.lower().rstrip(" \t") in model.OPENER_WORDS:
+    if line_text.lower().rstrip(" \t") in OPENER_WORDS:
         return "item_opener"
     if re.match(r"^([\t ]*)[-*+] ", line_text):
         return "item_bullet"
@@ -105,13 +105,13 @@ def report(state: ParseState, line: int, severity: Severity, message: str) -> No
     state.diagnostics.append(Diagnostic(line=line, severity=severity, message=message))
 
 # Create a placeholder item where necessary
-def start_placeholder(state: ParseState, line_num: int, prefix: str) -> model.Item:
+def start_placeholder(state: ParseState, line_num: int, prefix: str) -> Item:
     """Create, store and make current a '?' item for content with no valid heading.
 
     The ID is the prefix and the line number, which is unique and cannot
     clash with a real ID, since real IDs never contain '#'.
     """
-    cls = model.ITEM_CLASSES["?"]
+    cls = ITEM_CLASSES["?"]
     item_id = f"{prefix}#{line_num}"
     item = cls(id=item_id, line_num=line_num, section=state.current_section)
 
@@ -151,9 +151,9 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
 
     # Keep parsing with the placeholder class, so that later lines are
     # still checked; the error stops the model from being built.
-    if letter not in model.ITEM_CLASSES:
+    if letter not in ITEM_CLASSES:
         report(state, labeled_line.line_num, Severity.ERROR, 
-            f"unknown type letter {letter!r}; expected one of {', '.join(model.ITEM_CLASSES)}")
+            f"unknown type letter {letter!r}; expected one of {', '.join(ITEM_CLASSES)}")
         letter = "?" 
 
     # If there is no ID, treat the node as a draft. Give it a 
@@ -168,7 +168,7 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
         report(state, labeled_line.line_num, Severity.WARNING, f"duplicate ID {item_id!r}; renamed to {new_id!r}")
         item_id = new_id
 
-    cls = model.ITEM_CLASSES[letter]
+    cls = ITEM_CLASSES[letter]
     state.current_item = cls(id=item_id, line_num=labeled_line.line_num, section=state.current_section)
     state.items[item_id] = state.current_item
 
