@@ -129,8 +129,9 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     # so this means the two tests disagree.
     if m is None:
         report(state, labeled_line.line_num, Severity.ERROR, f"malformed item heading {line_text!r}")
-        return
-    letter, item_id = m.groups()
+        letter, item_id = "?", f"malformed#{labeled_line.line_num}"
+    else:
+        letter, item_id = m.groups()
 
     # Keep parsing with the placeholder class, so that later lines are
     # still checked; the error stops the model from being built.
