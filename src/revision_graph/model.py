@@ -21,6 +21,7 @@ class Item:
     id: str
     line_num: int                      # line in the source file, for diagnostics
     
+    section: str | None = None
     num: str | None = None                       # e.g. "A0/4.2.1"
     aliases: list[str] = field(default_factory=list)
     shaky: bool = False
