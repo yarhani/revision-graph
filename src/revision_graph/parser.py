@@ -8,12 +8,6 @@ from enum import Enum
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
 FIELD_NAMES = {"num:": "num", "aliases:": "aliases", "follows from:": "follows_from",
     "checks condition:": "checks_condition", "similar proof:": "similar_proof", "check:": "check"}
-f
-# REMOVE THIS, !!!
-
-
-
-}
 ITEM_HEADING = re.compile(r"^## ([A-Z])(?: (\S+))? *$")
 
 
