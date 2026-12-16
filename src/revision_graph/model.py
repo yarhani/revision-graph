@@ -103,6 +103,7 @@ ITEM_CLASSES: dict[str, type[Item]] = {
     for cls in (Definition, Fact, Proposition, Counterexample, Technique, Application, Unknown)
 }
 
+HAS_CLAUSES = (Fact, Proposition, Unknown)
 
 
 # --------------------------------------------------------------------------
