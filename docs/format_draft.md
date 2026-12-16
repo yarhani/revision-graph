@@ -94,15 +94,16 @@ num: A0/7.2.1 | aliases: first isomorphism theorem, first isomorphism theorem fo
 
 ## Node types
 
-|   |   |
-|---|---|
-|Letter|Meaning|
-|D|definition|
-|P|proposition, proved in the notes and learnt with its proof|
-|F|fact: a statement learnt without proof|
-|X|technique (Planned (v2))|
-|A|application of a technique (Planned (v2))|
-|C|counterexample (Planned (v2))|
+|        |                                                            |
+| ------ | ---------------------------------------------------------- |
+| Letter | Meaning                                                    |
+| D      | definition                                                 |
+| P      | proposition, proved in the notes and learnt with its proof |
+| F      | fact: a statement learnt without proof                     |
+| X      | technique (Planned (v2))                                   |
+| A      | application of a technique (Planned (v2))                  |
+| C      | counterexample (Planned (v2))                              |
+|        |                                                            |
 
 - A TFAE result is written as P or F. The parser recognises it from its `equivalent` section (Planned (v2)).
 

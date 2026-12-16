@@ -11,6 +11,37 @@ from enum import Enum
 from typing import ClassVar
 
 # --------------------------------------------------------------------------
+# Openers
+# --------------------------------------------------------------------------
+class Opener(Enum):
+    DEF = "def"
+    IF = "if"
+    ANDIF = "andif"
+    THEN = "then"
+    PROOF = "proof"
+    METHOD = "method"
+    TAKE = "take"
+    NOTE = "note"
+    WARN = "warn"
+
+OPENER_WORDS = frozenset(opener.value for opener in Opener)
+
+
+UNIVERSAL_OPENERS = frozenset({Opener.NOTE, Opener.WARN})
+ALLOWED_OPENERS: dict[str, frozenset[Opener]] = {
+    "D": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.DEF}),
+    "F": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.ANDIF, Opener.THEN}),
+    "P": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.ANDIF, Opener.THEN, Opener.PROOF}),
+    "X": UNIVERSAL_OPENERS | frozenset({Opener.METHOD}),
+    "A": UNIVERSAL_OPENERS | frozenset({Opener.TAKE, Opener.THEN, Opener.PROOF}),
+    "C": UNIVERSAL_OPENERS | frozenset({Opener.TAKE, Opener.PROOF}),
+    "?": frozenset(Opener)
+}
+    # "X", "A", "C": see below
+
+
+
+# --------------------------------------------------------------------------
 # Items
 # --------------------------------------------------------------------------
 

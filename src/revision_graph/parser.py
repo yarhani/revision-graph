@@ -8,11 +8,11 @@ from enum import Enum
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
 FIELD_NAMES = {"num:": "num", "aliases:": "aliases", "follows from:": "follows_from",
     "checks condition:": "checks_condition", "similar proof:": "similar_proof", "check:": "check"}
-OPENER_NAMES = {
-    **{name: name for name in ("def", "andif", "then", "proof", "note", "warn")},
-    "if": "if_",
-    "definition": "def",
-    "warning": "warn"
+f
+# REMOVE THIS, !!!
+
+
+
 }
 ITEM_HEADING = re.compile(r"^## ([A-Z])(?: (\S+))? *$")
 
@@ -40,7 +40,7 @@ class Diagnostic:
 class ParseState:
     current_section: str | None = None
     current_item: model.Item | None = None
-    current_opener: str | None = None
+    current_opener: model.Opener | None = None
     items: dict[str, model.Item] = field(default_factory=dict)
     diagnostics: list[Diagnostic] = field(default_factory=list)
 
@@ -64,7 +64,7 @@ def classify(line_text: str) -> str:
         return "item_heading"
     if line_text.lower().startswith(tuple(FIELD_NAMES)):
         return "item_fields"
-    if line_text.lower().rstrip(" \t") in OPENER_NAMES:
+    if line_text.lower().rstrip(" \t") in model.OPENER_WORDS:
         return "item_opener"
     if re.match(r"^([\t ]*)[-*+] ", line_text):
         return "item_bullet"
