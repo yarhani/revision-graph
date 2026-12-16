@@ -43,7 +43,8 @@ class Definition(Item):
 class Clause:
     conditions: list[str] = field(default_factory=list)   # the `if`, then each `andif`
     conclusions: list[str] = field(default_factory=list)                                         # the `then`
- 
+    proof_steps: list[str] = field(default_factory=list)
+
  
 @dataclass(kw_only=True)
 class Fact(Item):
