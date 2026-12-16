@@ -1,4 +1,5 @@
 from calendar import c
+from logging import raiseExceptions
 import re
 from dataclasses import dataclass, field
 from . import model
@@ -10,7 +11,6 @@ FIELD_NAMES = {"num:": "num", "aliases:": "aliases", "follows from:": "follows_f
 OPENER_NAMES = {
     **{name: name for name in ("def", "andif", "then", "proof", "note", "warn")},
     "if": "if_",
-    "andif": "if_",
     "definition": "def",
     "warning": "warn"
 }
@@ -110,6 +110,22 @@ def report(state: ParseState, line: int, severity: Severity, message: str) -> No
     """Record a problem found while parsing."""
     state.diagnostics.append(Diagnostic(line=line, severity=severity, message=message))
 
+# Create a placeholder item where necessary
+def start_placeholder(state: ParseState, line_num: int, prefix: str) -> model.Item:
+    """Create, store and make current a '?' item for content with no valid heading.
+
+    The ID is the prefix and the line number, which is unique and cannot
+    clash with a real ID, since real IDs never contain '#'.
+    """
+    cls = model.ITEM_CLASSES["?"]
+    item_id = f"{prefix}#{line_num}"
+    item = cls(id=item_id, line_num=line_num, section=state.current_section)
+
+    state.items[item_id] = item
+    state.current_item = item
+    return item
+
+
 
 def handle_section_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     """Make a '# CODE Title' heading's code the current section.
@@ -133,15 +149,17 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     # classify() should only label lines that match ITEM_HEADING,
     # so this means the two tests disagree.
     if m is None:
-        report(state, labeled_line.line_num, Severity.ERROR, f"malformed item heading {line_text!r}")
-        letter, item_id = "?", f"malformed#{labeled_line.line_num}"
+        start_placeholder(state=state, line_num=labeled_line.line_num, prefix="malformed")
+        report(state, labeled_line.line_num, Severity.ERROR, f"malformed item heading {line_text!r}")  
+        return
     else:
         letter, item_id = m.groups()
 
     # Keep parsing with the placeholder class, so that later lines are
     # still checked; the error stops the model from being built.
     if letter not in model.ITEM_CLASSES:
-        report(state, labeled_line.line_num, Severity.ERROR, f"unknown type letter {letter!r}; expected one of {', '.join(model.ITEM_CLASSES)}")
+        report(state, labeled_line.line_num, Severity.ERROR, 
+            f"unknown type letter {letter!r}; expected one of {', '.join(model.ITEM_CLASSES)}")
         letter = "?" 
 
     # If there is no ID, treat the node as a draft. Give it a 
@@ -163,6 +181,7 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
 
 def handle_item_fields():
     pass
+
 def handle_item_opener():
 
     pass
