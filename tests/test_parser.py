@@ -9,7 +9,6 @@ import pytest
 
 from src.revision_graph.parser import classify, label_lines
 
-
 # ---------------------------------------------------------------------------
 # classify: one line in, one label out
 # ---------------------------------------------------------------------------

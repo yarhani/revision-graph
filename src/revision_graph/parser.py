@@ -1,9 +1,16 @@
-from calendar import c
-from logging import raiseExceptions
 import re
 from dataclasses import dataclass, field
-from .model import Item, Opener, Clause, ITEM_CLASSES, HAS_CLAUSES, OPENER_WORDS, ALLOWED_OPENERS
 from enum import Enum
+
+from .model import (
+    ALLOWED_OPENERS,
+    HAS_CLAUSES,
+    ITEM_CLASSES,
+    OPENER_WORDS,
+    Clause,
+    Item,
+    Opener,
+)
 
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
 FIELD_NAMES = {"num:": "num", "aliases:": "aliases", "follows from:": "follows_from",
