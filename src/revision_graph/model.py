@@ -130,7 +130,7 @@ ALLOWED_OPENERS: dict[str, frozenset[Opener]] = {
     "C": UNIVERSAL_OPENERS | frozenset({Opener.TAKE, Opener.PROOF}),
     "?": frozenset(Opener)
 }
-
+STEP_OPENERS = frozenset({Opener.PROOF, Opener.METHOD})
 
     
 # --------------------------------------------------------------------------
