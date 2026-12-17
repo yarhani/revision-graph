@@ -247,7 +247,8 @@ def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
                 if clause is None or not clause.conclusions:
                     report(state, labeled_line.line_num, Severity.ERROR, 
                         f"'proof' before 'then' in {item.id!r}")
-                    item.clauses.append(Clause())
+                    if clause is None:
+                        item.clauses.append(Clause())
                 elif clause.proof_steps:
                     report(state, labeled_line.line_num, Severity.ERROR, 
                         f"second 'proof' in one clause of {item.id!r}")
