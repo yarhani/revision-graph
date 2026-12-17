@@ -176,9 +176,78 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
 def handle_item_fields():
     pass
 
-def handle_item_opener():
 
-    pass
+def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
+    """Make an opener line ('if', 'then', 'def', ...) the current opener.
+
+    Later bullets and steps go to the block it opens. An opener before any
+    item starts an orphan placeholder. An opener not allowed for the item's
+    type is reported, and its block is ignored by the bullet handler. For
+    items with clauses, 'if', 'andif', 'then' and 'proof' also check the
+    clause order and start new clauses as needed.
+    """
+
+    state.current_opener = Opener(labeled_line.text.lower().rstrip(" \t"))
+
+    item = state.current_item
+    opener = state.current_opener
+
+    
+    if item is None:
+        item = start_placeholder(state=state, line_num=labeled_line.line_num, prefix="orphan")
+        report(state, labeled_line.line_num, Severity.ERROR, 
+            f"opener {labeled_line.text!r} found before any item; moved to placeholder item {item.id!r}")
+
+    if opener not in ALLOWED_OPENERS[item.letter]:
+        report(state, labeled_line.line_num, Severity.ERROR, 
+            f"{opener.value!r} not allowed in {item.letter} item {item.id!r}; block ignored")
+        return
+
+    if isinstance(item, HAS_CLAUSES):   
+        # Clause order: 'if' (first clause only) or 'andif' (later clauses),
+        # then 'then', then optionally 'proof'.
+        #
+        #   opener   error if                                    otherwise
+        #   if       a clause already exists                     start a clause
+        #   andif    no clause, or current clause has no then    start a clause
+        #   then     current clause already has conclusions      start a clause if none
+        #   proof    no clause, or no conclusions; or a proof    start a clause if none
+        #            already present
+        #
+        # Clauses are still started after an error, so parsing can continue.
+        clause = item.clauses[-1] if item.clauses else None
+        match opener:
+            case Opener.IF:
+                if clause is not None:
+                    report(state, labeled_line.line_num, Severity.ERROR, 
+                        f"'if' after an existing clause in {item.id!r}; use 'andif' for further conditions")
+                item.clauses.append(Clause())
+            case Opener.ANDIF:
+                if clause is None:
+                    report(state, labeled_line.line_num, Severity.ERROR, 
+                        f"'andif' with no earlier clause in {item.id!r}; use 'if' for the first clause")
+                elif not clause.conclusions:
+                    report(state, labeled_line.line_num, Severity.ERROR, 
+                        f"'andif' before the current clause's 'then' in {item.id!r}")
+                item.clauses.append(Clause())
+            case Opener.THEN:
+                if clause is None: 
+                    item.clauses.append(Clause())
+                elif clause.conclusions:
+                    report(state, labeled_line.line_num, Severity.ERROR, 
+                        f"second 'then' in one clause of {item.id!r}; use 'andif' to start a new clause")
+            case Opener.PROOF:
+                if clause is None or not clause.conclusions:
+                    report(state, labeled_line.line_num, Severity.ERROR, 
+                        f"'proof' before 'then' in {item.id!r}")
+                    item.clauses.append(Clause())
+                elif clause.proof_steps:
+                    report(state, labeled_line.line_num, Severity.ERROR, 
+                        f"second 'proof' in one clause of {item.id!r}")
+            case _:
+                # Nothing more needs to be done if the opener is def, method, note, etc.
+                pass
+    
 
 def handle_item_bullet():
     pass
@@ -200,6 +269,8 @@ def parse_file(path: str) -> list[LabeledLine]:
     with open(path, encoding="utf-8") as document:
         labeled_lines = label_lines(document.read().splitlines())
         items_collection = []
+
+    return []
         
 
 
