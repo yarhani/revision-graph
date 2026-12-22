@@ -175,6 +175,18 @@ class Opener(Enum):
     WARN = "warn"
 
 OPENER_WORDS = frozenset(opener.value for opener in Opener)
+OPENER_ATTRIBUTES: dict[Opener, str] = {
+    Opener.IF: "conditions",
+    Opener.ANDIF: "conditions",
+    Opener.THEN: "conclusions",
+    Opener.PROOF: "proof_steps",
+    Opener.DEF: "definition",
+    Opener.METHOD: "method",
+    Opener.TAKE: "take",
+    Opener.NOTE: "notes",
+    Opener.WARN: "warnings",
+}
+
 
 UNIVERSAL_OPENERS = frozenset({Opener.NOTE, Opener.WARN})
 ALLOWED_OPENERS: dict[str, frozenset[Opener]] = {
