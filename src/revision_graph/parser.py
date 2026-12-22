@@ -3,7 +3,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from .model import (
+    ALLOWED_FIELDS,
     ALLOWED_OPENERS,
+    FIELD_WORDS,
     HAS_CLAUSES,
     ITEM_CLASSES,
     OPENER_WORDS,
@@ -13,10 +15,9 @@ from .model import (
 )
 
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
-FIELD_NAMES = {"num:": "num", "aliases:": "aliases", "follows from:": "follows_from",
-    "checks condition:": "checks_condition", "similar proof:": "similar_proof", "check:": "check"}
 ITEM_HEADING = re.compile(r"^## ([A-Z])(?: (\S+))? *$")
-
+FIELD_DELIMS = re.compile(r":(\|:)*")
+WIKILINK = re.compile(r"\[\[([^\[\]]+)\]\]")
 
 @dataclass(kw_only=True)
 class LabeledLine:
@@ -35,7 +36,7 @@ class Diagnostic:
     line: int
     severity: Severity
     message: str
-    
+
 
 @dataclass
 class ParseState:
@@ -63,7 +64,7 @@ def classify(line_text: str) -> str:
         return "section_heading"
     if line_text.startswith("## "):
         return "item_heading"
-    if line_text.lower().startswith(tuple(FIELD_NAMES)):
+    if line_text.lower().startswith(tuple(FIELD_WORDS)):
         return "item_fields"
     if line_text.lower().rstrip(" \t") in OPENER_WORDS:
         return "item_opener"
@@ -133,7 +134,7 @@ def handle_section_heading(labeled_line: LabeledLine, state: ParseState) -> None
 
     Items that follow belong to this section until the next section
     heading.
-    """    
+    """
     state.current_section = labeled_line.text.removeprefix("# ").strip()
 
 
@@ -151,7 +152,7 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     # so this means the two tests disagree.
     if m is None:
         start_placeholder(state=state, line_num=labeled_line.line_num, prefix="malformed")
-        report(state, labeled_line.line_num, Severity.ERROR, f"malformed item heading {line_text!r}")  
+        report(state, labeled_line.line_num, Severity.ERROR, f"malformed item heading {line_text!r}")
         return
     else:
         letter, item_id = m.groups()
@@ -159,17 +160,17 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     # Keep parsing with the placeholder class, so that later lines are
     # still checked; the error stops the model from being built.
     if letter not in ITEM_CLASSES:
-        report(state, labeled_line.line_num, Severity.ERROR, 
+        report(state, labeled_line.line_num, Severity.ERROR,
             f"unknown type letter {letter!r}; expected one of {', '.join(ITEM_CLASSES)}")
-        letter = "?" 
+        letter = "?"
 
-    # If there is no ID, treat the node as a draft. Give it a 
+    # If there is no ID, treat the node as a draft. Give it a
     # unique placeholder ID; drafts are kept out of the graph.
     if item_id is None:
         item_id = f"draft#{labeled_line.line_num}"
 
     # Rename rather than skip, so the duplicate's content stays visible.
-    # Line numbers are unique and real IDs never contain '#'.        
+    # Line numbers are unique and real IDs never contain '#'.
     if item_id in state.items:
         new_id = f"{item_id}#{labeled_line.line_num}"
         report(state, labeled_line.line_num, Severity.WARNING, f"duplicate ID {item_id!r}; renamed to {new_id!r}")
@@ -180,8 +181,47 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     state.items[item_id] = state.current_item
 
 
-def handle_item_fields():
-    pass
+def handle_item_fields(labeled_line: LabeledLine, state: ParseState) -> None:
+    text = labeled_line.text
+    item = state.current_item
+
+    delims = "".join(char for char in text if char in ":|")
+    if FIELD_DELIMS.fullmatch(delims) is None:
+        report(state, labeled_line.line_num, Severity.ERROR, f"malformed field line {text!r}; expected 'name: value', with further fields separated by ' | '")
+        return
+
+    if item is None:
+        item = start_placeholder(state=state, line_num=labeled_line.line_num, prefix="orphan")
+        report(state, labeled_line.line_num, Severity.ERROR,
+            f"fields found before any item; moved to placeholder item {item.id!r}")
+
+    for part in text.split("|"):
+        key, _, value = part.partition(":")
+        key = key.strip().lower()
+        value = value.strip()
+
+        if key not in ALLOWED_FIELDS[item.letter]:
+            report(state, labeled_line.line_num, Severity.ERROR, f"{key!r} is unknown or not allowed in {item.letter} item {item.id!r}")
+            continue
+        if getattr(item, FIELD_WORDS[key]):
+            report(state, labeled_line.line_num, Severity.ERROR, f"field {key!r} is already declared for item {item.id!r}")
+            continue
+        if not value:
+            report(state, labeled_line.line_num, Severity.WARNING, f"field {key!r} was empty, so a value was not assigned")
+            continue
+
+
+        if FIELD_WORDS[key] == "aliases":
+            value = [alias.strip() for alias in value.split(",") if alias.strip()]
+        if FIELD_WORDS[key] in {"follows_from", "similar_proof", "checks_condition"}:
+            # HANDLE WIKILINKS LATER
+            pass
+
+
+        setattr(item, FIELD_WORDS[key], value)
+
+
+
 
 
 def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
@@ -199,18 +239,18 @@ def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
     item = state.current_item
     opener = state.current_opener
 
-    
+
     if item is None:
         item = start_placeholder(state=state, line_num=labeled_line.line_num, prefix="orphan")
-        report(state, labeled_line.line_num, Severity.ERROR, 
+        report(state, labeled_line.line_num, Severity.ERROR,
             f"opener {labeled_line.text!r} found before any item; moved to placeholder item {item.id!r}")
 
     if opener not in ALLOWED_OPENERS[item.letter]:
-        report(state, labeled_line.line_num, Severity.ERROR, 
+        report(state, labeled_line.line_num, Severity.ERROR,
             f"{opener.value!r} not allowed in {item.letter} item {item.id!r}; block ignored")
         return
 
-    if isinstance(item, HAS_CLAUSES):   
+    if isinstance(item, HAS_CLAUSES):
         # Clause order: 'if' (first clause only) or 'andif' (later clauses),
         # then 'then', then optionally 'proof'.
         #
@@ -226,36 +266,36 @@ def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
         match opener:
             case Opener.IF:
                 if clause is not None:
-                    report(state, labeled_line.line_num, Severity.ERROR, 
+                    report(state, labeled_line.line_num, Severity.ERROR,
                         f"'if' after an existing clause in {item.id!r}; use 'andif' for further conditions")
                 item.clauses.append(Clause())
             case Opener.ANDIF:
                 if clause is None:
-                    report(state, labeled_line.line_num, Severity.ERROR, 
+                    report(state, labeled_line.line_num, Severity.ERROR,
                         f"'andif' with no earlier clause in {item.id!r}; use 'if' for the first clause")
                 elif not clause.conclusions:
-                    report(state, labeled_line.line_num, Severity.ERROR, 
+                    report(state, labeled_line.line_num, Severity.ERROR,
                         f"'andif' before the current clause's 'then' in {item.id!r}")
                 item.clauses.append(Clause())
             case Opener.THEN:
-                if clause is None: 
+                if clause is None:
                     item.clauses.append(Clause())
                 elif clause.conclusions:
-                    report(state, labeled_line.line_num, Severity.ERROR, 
+                    report(state, labeled_line.line_num, Severity.ERROR,
                         f"second 'then' in one clause of {item.id!r}; use 'andif' to start a new clause")
             case Opener.PROOF:
                 if clause is None or not clause.conclusions:
-                    report(state, labeled_line.line_num, Severity.ERROR, 
+                    report(state, labeled_line.line_num, Severity.ERROR,
                         f"'proof' before 'then' in {item.id!r}")
                     if clause is None:
                         item.clauses.append(Clause())
                 elif clause.proof_steps:
-                    report(state, labeled_line.line_num, Severity.ERROR, 
+                    report(state, labeled_line.line_num, Severity.ERROR,
                         f"second 'proof' in one clause of {item.id!r}")
             case _:
                 # Nothing more needs to be done if the opener is def, method, note, etc.
                 pass
-    
+
 
 def handle_item_bullet():
     pass
@@ -279,7 +319,7 @@ def parse_file(path: str) -> list[LabeledLine]:
         items_collection = []
 
     return []
-        
+
 
 
 # Debugging entry point: print each line's number, label and text.

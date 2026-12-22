@@ -17,14 +17,17 @@ from typing import ClassVar
 @dataclass(kw_only=True)
 class Item:
     """Fields shared by every item in the notes."""
+    # Set by the parser from the heading and its position
     letter: ClassVar[str]          # type letter used in the Markdown format
     id: str
     line_num: int                      # line in the source file, for diagnostics
-    
     section: str | None = None
+
+    # Set by field lines (see FIELD_NAMES in the parser)
     num: str | None = None                       # e.g. "A0/4.2.1"
     aliases: list[str] = field(default_factory=list)
-    shaky: bool = False
+    check: str | None = None
+    
     notes: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -32,12 +35,14 @@ class Item:
 @dataclass(kw_only=True)
 class Definition(Item):
     letter: ClassVar[str] = "D"
- 
+
+    # Set by openers and the bullet handler
     conditions: list[str] = field(default_factory=list)
     statement: str = ""
 
 @dataclass(kw_only=True)
 class Clause:
+    # Set by openers, the bullet handler, and the steps handler
     conditions: list[str] = field(default_factory=list)   # the `if`, then each `andif`
     conclusions: list[str] = field(default_factory=list)                                         # the `then`
     proof_steps: list[str] = field(default_factory=list)
@@ -48,7 +53,11 @@ class Fact(Item):
     """A result to know without proof."""
  
     letter: ClassVar[str] = "F"
- 
+
+    # Set by field lines 
+    follows_from: list[str] = field(default_factory=list)
+
+    # Set by openers and the bullet handler
     clauses: list[Clause] = field(default_factory=list)                                         # `then`
     proof_notes: list[str] = field(default_factory=list)
 
@@ -58,7 +67,12 @@ class Proposition(Item):
     """A result whose proof must be learnt."""
  
     letter: ClassVar[str] = "P"
- 
+
+    # Set by field lines 
+    similar_proof: list[str] = field(default_factory=list)
+
+
+    # Set by openers, the bullet handler, and the steps handler
     clauses: list[Clause] = field(default_factory=list)
     proof_steps: list[str] = field(default_factory=list)
  
@@ -67,6 +81,11 @@ class Proposition(Item):
 class Counterexample(Item):
     letter: ClassVar[str] = "C"
 
+    # Set by field lines 
+    similar_proof: list[str] = field(default_factory=list)
+    checks_condition: list[str] = field(default_factory=list)
+
+    # Set by openers, the bullet handler, and the steps handler
     statement: str
     proof_steps: list[str] = field(default_factory=list)    
 
@@ -74,14 +93,19 @@ class Counterexample(Item):
 @dataclass(kw_only=True)
 class Technique(Item):
     letter: ClassVar[str] = "X"
- 
-    description: str
+
+    # Set by openers and the bullet handler
+    method: str
  
  
 @dataclass(kw_only=True)
 class Application(Item):
     letter: ClassVar[str] = "A"
- 
+
+    # Set by field lines 
+    similar_proof: list[str] = field(default_factory=list)
+
+    # Set by openers, the bullet handler, and the steps handler
     statement: str
     proof_steps: list[str] = field(default_factory=list)
 
@@ -90,10 +114,17 @@ class Application(Item):
 class Unknown(Item):
     letter: ClassVar[str] = "?"
 
+    # Set by field lines 
+    follows_from: list[str] = field(default_factory=list)
+    similar_proof: list[str] = field(default_factory=list)
+    checks_condition: list[str] = field(default_factory=list)
+
+
+    # Set by openers, the bullet handler, and the steps handler
     clauses: list[Clause] = field(default_factory=list)
     statement: str
     proof_steps: list[str] = field(default_factory=list)
-    description: str
+    method: str
 
  
 ITEM_CLASSES: dict[str, type[Item]] = {
@@ -103,6 +134,25 @@ ITEM_CLASSES: dict[str, type[Item]] = {
 
 HAS_CLAUSES = (Fact, Proposition, Unknown)
 
+
+# --------------------------------------------------------------------------
+# Fields
+# --------------------------------------------------------------------------
+FIELD_WORDS = {"num": "num", "aliases": "aliases", "check": "check", "follows from": "follows_from",
+    "checks condition": "checks_condition", "similar proof": "similar_proof"}
+
+
+UNIVERSAL_FIELDS = frozenset({"num", "aliases", "check"})
+
+ALLOWED_FIELDS: dict[str, frozenset[str]] = {
+    "D": UNIVERSAL_FIELDS,
+    "F": UNIVERSAL_FIELDS | frozenset({"follows_from"}),
+    "P": UNIVERSAL_FIELDS | frozenset({"similar_proof"}),
+    "X": UNIVERSAL_FIELDS,
+    "A": UNIVERSAL_FIELDS | frozenset({"similar_proof"}),
+    "C": UNIVERSAL_FIELDS | frozenset({"checks_condition"}),
+    "?": UNIVERSAL_FIELDS | frozenset({"follows_from", "similar_proof", "checks_condition"}),
+}
 
 # --------------------------------------------------------------------------
 # Openers
