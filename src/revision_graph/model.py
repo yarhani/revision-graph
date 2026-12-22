@@ -32,20 +32,27 @@ class Item:
     warnings: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Entry:
+    depth: int
+    text: str
+    line_num: int
+    
+
 @dataclass(kw_only=True)
 class Definition(Item):
     letter: ClassVar[str] = "D"
 
     # Set by openers and the bullet handler
-    conditions: list[str] = field(default_factory=list)
+    conditions: list[Entry] = field(default_factory=list)
     statement: str = ""
 
 @dataclass(kw_only=True)
 class Clause:
     # Set by openers, the bullet handler, and the steps handler
-    conditions: list[str] = field(default_factory=list)   # the `if`, then each `andif`
-    conclusions: list[str] = field(default_factory=list)                                         # the `then`
-    proof_steps: list[str] = field(default_factory=list)
+    conditions: list[Entry] = field(default_factory=list)   # the `if`, then each `andif`
+    conclusions: list[Entry] = field(default_factory=list)                                         # the `then`
+    proof_steps: list[Entry] = field(default_factory=list)
 
  
 @dataclass(kw_only=True)
@@ -87,7 +94,7 @@ class Counterexample(Item):
 
     # Set by openers, the bullet handler, and the steps handler
     statement: str
-    proof_steps: list[str] = field(default_factory=list)    
+    proof_steps: list[Entry] = field(default_factory=list)    
 
 
 @dataclass(kw_only=True)
@@ -107,7 +114,7 @@ class Application(Item):
 
     # Set by openers, the bullet handler, and the steps handler
     statement: str
-    proof_steps: list[str] = field(default_factory=list)
+    proof_steps: list[Entry] = field(default_factory=list)
 
 
 @dataclass(kw_only=True)
@@ -123,7 +130,7 @@ class Unknown(Item):
     # Set by openers, the bullet handler, and the steps handler
     clauses: list[Clause] = field(default_factory=list)
     statement: str
-    proof_steps: list[str] = field(default_factory=list)
+    proof_steps: list[Entry] = field(default_factory=list)
     method: str
 
  
