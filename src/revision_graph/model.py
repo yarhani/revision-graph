@@ -81,7 +81,6 @@ class Proposition(Item):
 
     # Set by openers, the bullet handler, and the steps handler
     clauses: list[Clause] = field(default_factory=list)
-    proof_steps: list[str] = field(default_factory=list)
  
 
 @dataclass(kw_only=True)
