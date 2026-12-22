@@ -8,8 +8,10 @@ from .model import (
     FIELD_WORDS,
     HAS_CLAUSES,
     ITEM_CLASSES,
+    OPENER_ATTRIBUTES,
     OPENER_WORDS,
     Clause,
+    Entry,
     Item,
     Opener,
 )
@@ -17,6 +19,8 @@ from .model import (
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
 ITEM_HEADING = re.compile(r"^## ([A-Z])(?: (\S+))? *$")
 FIELD_DELIMS = re.compile(r":(\|:)*")
+BULLET = re.compile(r"^([\t ]*)[-*+] (.*)$")
+STEP = re.compile(r"^([\t ]*)\d+[.)] (.*)$")
 WIKILINK = re.compile(r"\[\[([^\[\]]+)\]\]")
 
 @dataclass(kw_only=True)
@@ -68,9 +72,9 @@ def classify(line_text: str) -> str:
         return "item_fields"
     if line_text.lower().rstrip(" \t") in OPENER_WORDS:
         return "item_opener"
-    if re.match(r"^([\t ]*)[-*+] ", line_text):
+    if BULLET.match(line_text):
         return "item_bullet"
-    if re.match(r"^([\t ]*)\d+[.)] ", line_text):
+    if STEP.match(line_text):
         return "item_step"
     return "unknown"
 
@@ -221,9 +225,6 @@ def handle_item_fields(labeled_line: LabeledLine, state: ParseState) -> None:
         setattr(item, FIELD_WORDS[key], value)
 
 
-
-
-
 def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
     """Make an opener line ('if', 'then', 'def', ...) the current opener.
 
@@ -295,10 +296,48 @@ def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
             case _:
                 # Nothing more needs to be done if the opener is def, method, note, etc.
                 pass
+     
 
+def handle_item_bullet(labeled_line: LabeledLine, state: ParseState) -> None:
+    item = state.current_item
+    opener = state.current_opener
 
-def handle_item_bullet():
-    pass
+    if item is None or opener is None:
+        report(state, labeled_line.line_num, Severity.ERROR,
+            "bullet before any item heading or opener; ignored")
+        return
+
+    if opener not in ALLOWED_OPENERS[item.letter]:
+        return        # already reported at the opener; discard silently
+
+    m = BULLET.match(labeled_line.text)
+    assert m is not None
+    indent, content = m.groups()
+    if " " in indent:
+        # Space indents: 4 per level
+        if "\t" in indent or len(indent) % 4 != 0:
+            report(state, labeled_line.line_num, Severity.WARNING,
+                "indent malformed, please use 4 spaces or 1 tab for an indent; estimated indent has been applied")
+        new_depth = len(indent) // 4
+    else:
+        # Tab indents:  1 per level
+        new_depth = len(indent)
+
+    attr = OPENER_ATTRIBUTES[opener]
+    target = item
+    if isinstance(item, HAS_CLAUSES) and item.clauses and hasattr(item.clauses[-1], attr):
+        target = item.clauses[-1]
+    entries = getattr(target, attr)
+    
+    max_depth = entries[-1].depth + 1 if entries else 0    
+    if new_depth > max_depth:
+        report(state, labeled_line.line_num, Severity.WARNING,
+            f"indent of depth {new_depth} is too deep here; nest one level at a time (read as depth {max_depth})")
+        new_depth = max_depth
+
+    entry = Entry(depth=new_depth, text=content, line_num=labeled_line.line_num)
+    entries.append(entry)
+    
 
 def handle_item_step():
     pass
