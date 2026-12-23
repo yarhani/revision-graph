@@ -43,6 +43,9 @@ class Entry:
 class Definition(Item):
     letter: ClassVar[str] = "D"
 
+    # Set by field lines 
+    follows_from: list[str] = field(default_factory=list)
+
     # Set by openers and the list entry handler
     conditions: list[Entry] = field(default_factory=list)
     statement: str = ""
@@ -63,10 +66,10 @@ class Fact(Item):
 
     # Set by field lines 
     follows_from: list[str] = field(default_factory=list)
+    proof_notes: str
 
     # Set by openers and the list entry handler
     clauses: list[Clause] = field(default_factory=list)                                         # `then`
-    proof_notes: list[str] = field(default_factory=list)
 
  
 @dataclass(kw_only=True)
@@ -84,24 +87,14 @@ class Proposition(Item):
  
 
 @dataclass(kw_only=True)
-class Counterexample(Item):
-    letter: ClassVar[str] = "C"
-
-    # Set by field lines 
-    similar_proof: list[str] = field(default_factory=list)
-    checks_condition: list[str] = field(default_factory=list)
-
-    # Set by openers and the list entry handler
-    statement: str
-    proof_steps: list[Entry] = field(default_factory=list)    
-
-
-@dataclass(kw_only=True)
 class Technique(Item):
     letter: ClassVar[str] = "X"
 
+    # Set by field lines 
+    justified_by: list[str] = field(default_factory=list)
+
     # Set by openers and the list entry handler
-    method: str
+    method: list[Entry] = field(default_factory=list)
  
  
 @dataclass(kw_only=True)
@@ -109,6 +102,7 @@ class Application(Item):
     letter: ClassVar[str] = "A"
 
     # Set by field lines 
+    application_of: list[str] = field(default_factory=list)
     similar_proof: list[str] = field(default_factory=list)
 
     # Set by openers and the list entry handler
@@ -117,20 +111,38 @@ class Application(Item):
 
 
 @dataclass(kw_only=True)
+class Counterexample(Item):
+    letter: ClassVar[str] = "C"
+
+    # Set by field lines 
+    similar_proof: list[str] = field(default_factory=list)
+    shows_necessity: list[str] = field(default_factory=list)
+
+    # Set by openers and the list entry handler
+    statement: str
+    proof_steps: list[Entry] = field(default_factory=list)    
+
+
+@dataclass(kw_only=True)
 class Unknown(Item):
     letter: ClassVar[str] = "?"
 
     # Set by field lines 
+    well_defined_by: list[str] = field(default_factory=list)
+    proof_notes: str
     follows_from: list[str] = field(default_factory=list)
     similar_proof: list[str] = field(default_factory=list)
-    checks_condition: list[str] = field(default_factory=list)
+    justified_by: list[str] = field(default_factory=list)
+    application_of: list[str] = field(default_factory=list)
+    shows_necessity: list[str] = field(default_factory=list)
 
 
     # Set by openers and the list entry handler
     clauses: list[Clause] = field(default_factory=list)
+    conditions: list[Entry] = field(default_factory=list)
     statement: str
     proof_steps: list[Entry] = field(default_factory=list)
-    method: str
+    method: list[Entry] = field(default_factory=list)
 
  
 ITEM_CLASSES: dict[str, type[Item]] = {
@@ -144,20 +156,23 @@ HAS_CLAUSES = (Fact, Proposition, Unknown)
 # --------------------------------------------------------------------------
 # Fields
 # --------------------------------------------------------------------------
-FIELD_WORDS = {"num": "num", "aliases": "aliases", "check": "check", "follows from": "follows_from",
-    "checks condition": "checks_condition", "similar proof": "similar_proof"}
+FIELD_WORDS = {"num": "num", "aliases": "aliases", "check": "check", "well-defined by": "well_defined_by", 
+    "well defined by": "well_defined_by", "follows from": "follows_from", "similar proof": "similar_proof",
+    "justified by": "justified_by", "application of": "application_of", "shows necessity": "shows_necessity",
+    "proof notes": "proof_notes"}
 
 
 UNIVERSAL_FIELDS = frozenset({"num", "aliases", "check"})
 
 ALLOWED_FIELDS: dict[str, frozenset[str]] = {
-    "D": UNIVERSAL_FIELDS,
-    "F": UNIVERSAL_FIELDS | frozenset({"follows_from"}),
+    "D": UNIVERSAL_FIELDS | frozenset({"well_defined_by"}),
+    "F": UNIVERSAL_FIELDS | frozenset({"follows_from", "proof_notes"}),
     "P": UNIVERSAL_FIELDS | frozenset({"similar_proof"}),
-    "X": UNIVERSAL_FIELDS,
-    "A": UNIVERSAL_FIELDS | frozenset({"similar_proof"}),
-    "C": UNIVERSAL_FIELDS | frozenset({"checks_condition"}),
-    "?": UNIVERSAL_FIELDS | frozenset({"follows_from", "similar_proof", "checks_condition"}),
+    "X": UNIVERSAL_FIELDS | frozenset({"justified_by"}),
+    "A": UNIVERSAL_FIELDS | frozenset({"application_of", "similar_proof"}),
+    "C": UNIVERSAL_FIELDS | frozenset({"shows_necessity, similar_proof"}),
+    "?": UNIVERSAL_FIELDS | frozenset({"well_defined_by", "follows_from", "proof_notes",
+        "similar_proof", "justified_by", "application_of", "shows_necessity"}),
 }
 
 # --------------------------------------------------------------------------
@@ -224,7 +239,10 @@ ATTRIBUTE_CONNECTIONS: dict[str, ConnectionType] = {
     "method":           ConnectionType.MENTION,              # m
     "proof_steps":      ConnectionType.PROOF,                   # p
 
-    # Link fields (already hold target IDs)
+    # Field that is searched for [[id]] links
+    "proof_notes":      ConnectionType.PROOF,                   # p
+
+    # Link fields (list of target IDs)
     "follows_from":     ConnectionType.PROOF,                   # p
     "well_defined_by":  ConnectionType.WELL_DEFINEDNESS,        # w
     "justified_by":     ConnectionType.TECHNIQUE_JUSTIFICATION, # t 

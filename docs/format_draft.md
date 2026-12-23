@@ -289,17 +289,17 @@ The second mask line is `-` followed by a space.
 
 ## Edge types
 
-|      |                                |                   |                                                |
-| ---- | ------------------------------ | ----------------- | ---------------------------------------------- |
-| Edge | Meaning                        | From → to         | Created by                                     |
-| c    | used in condition              | D → D/P/F         | a link in `if` or `andif`                      |
-| m    | used in conclusion             | D → P/F           | a link in `then`                               |
-| p    | used in proof                  | D/P/F/X → P/F/A/C | a link in `proof`                              |
-| w    | shows well-definedness         | P → D             | Planned (v2); Open questions 2                 |
-| t    | justifies a technique          | P → X             | Planned (v2); Open questions 3                 |
-| a    | canonical application          | X → A             | Planned (v2): `[[+id]]` in an A                |
-| n    | shows necessity of a condition | P/F → C           | Planned (v2): `counterexample to` and the mask |
-| s    | near-identical proofs          | P ↔ P             | Planned (v2); Open questions 4                 |
+|      |                                |                   |                                                     |
+| ---- | ------------------------------ | ----------------- | --------------------------------------------------- |
+| Edge | Meaning                        | From → to         | Created by                                          |
+| c    | used in condition              | D → D/P/F         | a link in `if` or `andif`                           |
+| m    | used in conclusion             | D → D/P/F/X/A/C   | a link in `then`, `def`, `take`, or `method`        |
+| p    | used in proof                  | D/P/F/X → P/F/A/C | a link in `proof`, `proof notes`, or `follows from` |
+| w    | shows well-definedness         | P → D             | a link in `well-defined by`                         |
+| t    | justifies a technique          | P → X             | a link in `justified by`                            |
+| a    | canonical application          | X → A             | a link in `application of`                          |
+| n    | shows necessity of a condition | P/F → C           | Planned (v2): `shows necessity` and the mask        |
+| s    | near-identical proofs          | P ↔ P             | a link in `similar proof`                           |
 
 - Links in `note` create no edges.
 - `s` edges are undirected and do not affect the layout.
