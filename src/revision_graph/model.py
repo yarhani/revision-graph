@@ -238,7 +238,7 @@ ATTRIBUTE_CONNECTIONS: dict[str, ConnectionType] = {
     "conditions":       ConnectionType.CONDITION,               # c
     "conclusions":      ConnectionType.MENTION,              # m
     "definition":       ConnectionType.MENTION,              # m
-    "take":             ConnectionType.MENTION,              # m
+    "example":             ConnectionType.MENTION,              # m
     "method":           ConnectionType.MENTION,              # m
     "proof_steps":      ConnectionType.PROOF,                   # p
 
