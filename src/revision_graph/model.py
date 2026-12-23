@@ -207,19 +207,38 @@ STEP_OPENERS = frozenset({Opener.PROOF, Opener.METHOD})
  
 class ConnectionType(Enum):
     CONDITION = "c"
-    CONCLUSION = "m"
+    MENTION = "m"
     PROOF = "p"
     WELL_DEFINEDNESS = "w"
     TECHNIQUE_JUSTIFICATION = "t"
     CANONICAL_APPLICATION = "a"
     NECESSITY_OF_CONDITION = "n"
     SIMILARITY_OF_PROOF = "s"
- 
+
+ATTRIBUTE_CONNECTIONS: dict[str, ConnectionType] = {
+    # Blocks (entries searched for [[id]] links)
+    "conditions":       ConnectionType.CONDITION,               # c
+    "conclusions":      ConnectionType.MENTION,              # m
+    "definition":       ConnectionType.MENTION,              # m
+    "take":             ConnectionType.MENTION,              # m
+    "method":           ConnectionType.MENTION,              # m
+    "proof_steps":      ConnectionType.PROOF,                   # p
+
+    # Link fields (already hold target IDs)
+    "follows_from":     ConnectionType.PROOF,                   # p
+    "well_defined_by":  ConnectionType.WELL_DEFINEDNESS,        # w
+    "justified_by":     ConnectionType.TECHNIQUE_JUSTIFICATION, # t 
+    "application_of":   ConnectionType.CANONICAL_APPLICATION,   # a
+    "shows_necessity":  ConnectionType.NECESSITY_OF_CONDITION,  # n
+    "similar_proof":    ConnectionType.SIMILARITY_OF_PROOF,     # s
+} 
+
+LINK_FIELDS = frozenset(FIELD_WORDS.values()) & frozenset(ATTRIBUTE_CONNECTIONS)
  
 # Permitted (source types, target types) for each connection type; mirrors the spec table.
 ALLOWED: dict[ConnectionType, tuple[tuple[type[Item], ...], tuple[type[Item], ...]]] = {
     ConnectionType.CONDITION:           ((Definition,), (Definition, Proposition, Fact)),
-    ConnectionType.CONCLUSION:          ((Definition,), (Proposition, Fact)),
+    ConnectionType.MENTION:          ((Definition,), (Definition, Proposition, Fact, Technique, Application, Counterexample)),
     ConnectionType.PROOF:               ((Definition, Proposition, Fact, Technique),
                                    (Proposition, Fact, Counterexample, Application)),
     ConnectionType.WELL_DEFINEDNESS:    ((Proposition,), (Definition,)),
