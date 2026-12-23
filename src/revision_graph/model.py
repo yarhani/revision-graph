@@ -28,8 +28,8 @@ class Item:
     aliases: list[str] = field(default_factory=list)
     check: str | None = None
     
-    notes: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    notes: list[Entry] = field(default_factory=list)
+    warnings: list[Entry] = field(default_factory=list)
 
 
 @dataclass(slots=True, kw_only=True)
@@ -44,11 +44,12 @@ class Definition(Item):
     letter: ClassVar[str] = "D"
 
     # Set by field lines 
+    well_defined_by: list[str] = field(default_factory=list)
     follows_from: list[str] = field(default_factory=list)
 
     # Set by openers and the list entry handler
     conditions: list[Entry] = field(default_factory=list)
-    statement: list[Entry] = field(default_factory=list)
+    definition: list[Entry] = field(default_factory=list)
 
 @dataclass(kw_only=True)
 class Clause:
@@ -106,7 +107,7 @@ class Application(Item):
     similar_proof: list[str] = field(default_factory=list)
 
     # Set by openers and the list entry handler
-    statement: list[Entry] = field(default_factory=list)
+    example: list[Entry] = field(default_factory=list)
     proof_steps: list[Entry] = field(default_factory=list)
 
 
@@ -119,7 +120,7 @@ class Counterexample(Item):
     shows_necessity: list[str] = field(default_factory=list)
 
     # Set by openers and the list entry handler
-    statement: list[Entry] = field(default_factory=list)
+    example: list[Entry] = field(default_factory=list)
     proof_steps: list[Entry] = field(default_factory=list)    
 
 
@@ -140,7 +141,8 @@ class Unknown(Item):
     # Set by openers and the list entry handler
     clauses: list[Clause] = field(default_factory=list)
     conditions: list[Entry] = field(default_factory=list)
-    statement: list[Entry] = field(default_factory=list)
+    definition: list[Entry] = field(default_factory=list)
+    example: list[Entry] = field(default_factory=list)
     proof_steps: list[Entry] = field(default_factory=list)
     method: list[Entry] = field(default_factory=list)
 
@@ -169,7 +171,7 @@ ALLOWED_FIELDS: dict[str, frozenset[str]] = {
     "P": UNIVERSAL_FIELDS | frozenset({"similar_proof"}),
     "X": UNIVERSAL_FIELDS | frozenset({"justified_by"}),
     "A": UNIVERSAL_FIELDS | frozenset({"application_of", "similar_proof"}),
-    "C": UNIVERSAL_FIELDS | frozenset({"shows_necessity, similar_proof"}),
+    "C": UNIVERSAL_FIELDS | frozenset({"shows_necessity", "similar_proof"}),
     "?": UNIVERSAL_FIELDS | frozenset({"well_defined_by", "follows_from",
         "similar_proof", "justified_by", "application_of", "shows_necessity"}),
 }
@@ -198,7 +200,7 @@ OPENER_ATTRIBUTES: dict[Opener, str] = {
     Opener.PROOFNOTES: "proof_notes",
     Opener.DEF: "definition",
     Opener.METHOD: "method",
-    Opener.TAKE: "take",
+    Opener.TAKE: "example",
     Opener.NOTE: "notes",
     Opener.WARN: "warnings",
 }
@@ -210,7 +212,7 @@ ALLOWED_OPENERS: dict[str, frozenset[Opener]] = {
     "F": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.ANDIF, Opener.THEN, Opener.PROOFNOTES}),
     "P": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.ANDIF, Opener.THEN, Opener.PROOF}),
     "X": UNIVERSAL_OPENERS | frozenset({Opener.METHOD}),
-    "A": UNIVERSAL_OPENERS | frozenset({Opener.TAKE, Opener.THEN, Opener.PROOF}),
+    "A": UNIVERSAL_OPENERS | frozenset({Opener.TAKE, Opener.PROOF}),
     "C": UNIVERSAL_OPENERS | frozenset({Opener.TAKE, Opener.PROOF}),
     "?": frozenset(Opener)
 }
