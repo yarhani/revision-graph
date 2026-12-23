@@ -52,6 +52,7 @@ class ParseState:
     current_item: Item | None = None
     current_opener: Opener | None = None
     items: dict[str, Item] = field(default_factory=dict)
+    connections: list[Connection] = field(default_factory=list)    
     diagnostics: list[Diagnostic] = field(default_factory=list)
 
 
