@@ -40,7 +40,7 @@ class Severity(Enum):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Diagnostic:
-    line: int
+    line_num: int
     severity: Severity
     message: str
 
@@ -115,7 +115,7 @@ def label_lines(lines: list[str]) -> list[LabeledLine]:
 # Store the data in each line to the appropriate place
 def report(state: ParseState, line: int, severity: Severity, message: str) -> None:
     """Record a problem found while parsing."""
-    state.diagnostics.append(Diagnostic(line=line, severity=severity, message=message))
+    state.diagnostics.append(Diagnostic(line_num=line, severity=severity, message=message))
 
 # Create a placeholder item where necessary
 def start_placeholder(state: ParseState, line_num: int, prefix: str) -> Item:
@@ -402,7 +402,7 @@ def handle_line(labeled_line: LabeledLine, state: ParseState) -> None:
         case "list_entry":
             handle_list_entry(labeled_line, state)
         case "unknown":
-            report(state, labeled_line.line_num, Severity.ERROR, "unrecognised line {labeled_line.text!r}; ignored")
+            report(state, labeled_line.line_num, Severity.ERROR, f"unrecognised line {labeled_line.text!r}; ignored")
         case _:
             raise AssertionError(f"no handler for label {labeled_line.label!r}")
 
