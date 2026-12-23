@@ -1,3 +1,11 @@
+"""Parse a revision-graph notes file into a Course.
+
+Each line is labelled (label_lines), then handled in order, building items
+in a ParseState; connections are found from the items' links afterwards.
+Problems are reported as diagnostics rather than raised. Run as a module to
+check a file from the command line.
+"""
+
 import argparse
 import re
 import sys

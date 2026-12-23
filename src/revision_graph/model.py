@@ -1,7 +1,8 @@
-"""Data model for revision-graph.
- 
-This module only defines data. It does no parsing, rendering or validation:
-the parser (and validate.py) are responsible for building only valid Courses.
+"""Data model for revision-graph notes.
+
+Item types, clauses, entries and connections, and the tables that describe
+the notes format: which openers and fields each item type allows, where their
+contents are stored, and which connections links create.
 """
  
 from __future__ import annotations
