@@ -19,6 +19,7 @@ from .model import (
     Entry,
     Item,
     Opener,
+    Unknown
 )
 
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
@@ -409,6 +410,71 @@ def handle_line(labeled_line: LabeledLine, state: ParseState) -> None:
             raise AssertionError(f"no handler for label {labeled_line.label!r}")
 
 
+def find_connections(item: Item, state:ParseState) -> None:
+    """Add a connection for each [[id]] link in the item's blocks and link fields.
+
+    Each link makes a connection from the linked item (the prerequisite) to
+    this item, of the type given for the attribute it appears in. Links to
+    unknown items, to the item itself, or between item types the connection
+    type does not allow are reported and skipped, as are malformed brackets.
+    Repeated links make one connection.
+    """
+
+    # Blocks live on the item and on each of its clauses
+    for holder in [item, *getattr(item, "clauses", [])]:
+        for attr, connection_type in ATTRIBUTE_CONNECTIONS.items():
+            values = getattr(holder, attr, None)
+            if not values:
+                continue
+            for value in values:
+                # Entries carry their own line; link fields use the item's heading line
+                if isinstance(value, Entry):
+                    text, line_num = value.text, value.line_num
+                else:
+                    text, line_num = value, item.line_num
+
+                # Brackets left over after removing real links are typos
+                leftover = WIKILINK.sub("", text)
+                if "[[" in leftover or "]]" in leftover:
+                    report(state, line_num, Severity.WARNING,
+                           f"unclosed or stray '[[' or ']]' in {item.id!r}; text there is not read as a link")
+
+                for linked_id in WIKILINK.findall(text):
+                    if linked_id == item.id:
+                        report(state, line_num, Severity.WARNING,
+                               f"{item.id!r} links to itself; connection not made")
+                        continue
+
+                    if linked_id not in state.items:
+                        report(state, line_num, Severity.WARNING,
+                               f"link to unknown item {linked_id!r} in {item.id!r}; connection not made")
+                        continue
+
+                    source_item = state.items[linked_id]
+                    # Placeholders are exempt: their heading has already been reported
+                    if not isinstance(source_item, Unknown) and not isinstance(item, Unknown):
+                        allowed_sources, allowed_targets = ALLOWED_CONNECTIONS[connection_type]
+                        if not isinstance(source_item, allowed_sources) or not isinstance(item, allowed_targets):
+                            report(state, line_num, Severity.WARNING,
+                                   f"{connection_type.value!r} connection from {source_item.letter} item {linked_id!r} "
+                                   f"to {item.letter} item {item.id!r} is not allowed; connection not made")
+                            continue
+
+                    source, target = linked_id, item.id
+                    # Symmetric connections are only counted once
+                    if connection_type in SYMMETRIC:
+                        source, target = sorted((source, target))
+
+                    new_connection = Connection(
+                        source=source,       # the prerequisite
+                        target=target,         # the item that uses it
+                        letter=connection_type,
+                        line_num=line_num,
+                    )
+
+                    # Repeated connections are added only once
+                    if new_connection not in state.connections:
+                        state.connections.append(new_connection)
 
 
 def parse_file(path: str) -> list[LabeledLine]:
