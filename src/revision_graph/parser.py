@@ -1,4 +1,5 @@
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -84,11 +85,13 @@ def classify(line_text: str) -> str:
     return "unknown"
 
 
-def label_lines(lines: list[str]) -> list[LabeledLine]:
-    """Return a list of labeled lines, given a list of lines
+def label_lines(lines: list[str]) -> Iterator[LabeledLine]:
+    """Yield each line with its label.
+    
+    Lines inside a code fence or a $$ block are labelled as block text,
+    without being classified, so the modes carry over from line to line.
     """
 
-    labeled_lines = []
     in_code_block = False
     in_math_block = False
 
@@ -97,20 +100,20 @@ def label_lines(lines: list[str]) -> list[LabeledLine]:
 
         if in_code_block and label != "code_fence":
             label = "code_text"
-        if in_math_block:
+        elif in_math_block:
             label = "math_text"
+            
         if label == "unknown" and text.strip(" \t").startswith("$$") and text.strip(" \t").endswith("$$"):
             label = "math_text"
 
-        labeled_line = LabeledLine(line_num=num, label=label, text=text)
-        labeled_lines.append(labeled_line)
-
         if label == "code_fence":
             in_code_block = not in_code_block
-        if len(MATH_BLOCK_DELIM.findall(text.strip(" \t"))) % 2 == 1:
+        elif label != "code_text" and len(MATH_BLOCK_DELIM.findall(text.strip(" \t"))) % 2 == 1:
             in_math_block = not in_math_block
 
-    return labeled_lines
+        yield LabeledLine(line_num=num, label=label, text=text)
+        
+
 
 
 # Store the data in each line to the appropriate place
