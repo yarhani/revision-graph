@@ -221,13 +221,10 @@ def handle_item_fields(labeled_line: LabeledLine, state: ParseState) -> None:
             report(state, labeled_line.line_num, Severity.WARNING, f"field {key!r} was empty, so a value was not assigned")
             continue
 
+        attr = FIELD_WORDS[key]
 
-        if FIELD_WORDS[key] == "aliases":
-            value = [alias.strip() for alias in value.split(",") if alias.strip()]
-        if FIELD_WORDS[key] in {"follows_from", "similar_proof", "checks_condition"}:
-            # HANDLE WIKILINKS LATER
-            pass
-
+        if attr == "aliases" or attr in LINK_FIELDS:
+            value = [part.strip() for part in value.split(",") if part.strip()]
 
         setattr(item, FIELD_WORDS[key], value)
 
