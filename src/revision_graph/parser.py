@@ -345,9 +345,38 @@ def handle_list_entry(labeled_line: LabeledLine, state: ParseState) -> None:
 
     entry = Entry(depth=new_depth, text=content, line_num=labeled_line.line_num)
     entries.append(entry)
+
+
+def handle_math_text(labeled_line: LabeledLine, state: ParseState) -> None:
+    item = state.current_item
+    opener = state.current_opener
+    math_text = labeled_line.text
+
+    if item is None or opener is None:
+        report(state, labeled_line.line_num, Severity.ERROR,
+            "math text before any item heading or opener; ignored")
+        return
+
+    if opener not in ALLOWED_OPENERS[item.letter]:
+        return        # already reported at the opener; discard silently
+
+    attr = OPENER_ATTRIBUTES[opener]
+    target = item
+    if isinstance(item, HAS_CLAUSES) and item.clauses and hasattr(item.clauses[-1], attr):
+        target = item.clauses[-1]
+        
+    entries = getattr(target, attr)
+
+    if not entries:
+        report(state, labeled_line.line_num, Severity.WARNING, 
+            "math text before any list entry; added to a new list entry")
+        entries.append(Entry(depth=0, text=math_text.strip(), line_num=labeled_line.line_num))
+    else:
+        entries[-1].text = entries[-1].text + "\n" + math_text.strip()
     
 
-def handle_line(labeled_line: LabeledLine, state: str) -> None:
+
+def handle_line(labeled_line: LabeledLine, state: ParseState) -> None:
     pass
 
 
