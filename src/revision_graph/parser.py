@@ -482,12 +482,12 @@ def find_connections(item: Item, state:ParseState) -> None:
                         state.connections.append(new_connection)
 
 
-def parse_file(path: str) -> tuple[Course | None, list[Diagnostic]]:
-    """Parse a notes file into a Course.
+def parse_file(path: str) -> tuple[Course, list[Diagnostic]]:
+    """Parse a notes file into a Course, with every diagnostic in line order.
 
-    The course code is the file name up to its first '_' or '-'. Returns
-    the course, or None if any error was found, together with every
-    diagnostic in line order.
+    The course is always built, from whatever could be recovered; errors
+    mark the parts of it that do not match the file. The course code is
+    the file name up to its first '_' or '-'.
     """
 
     course_title = Path(path).stem                                  # "a8-probability"
@@ -506,8 +506,7 @@ def parse_file(path: str) -> tuple[Course | None, list[Diagnostic]]:
     for item in state.items.values():
         find_connections(item, state)
 
-    errors = any(diag.severity is Severity.ERROR for diag in state.diagnostics)
-    course = None if errors else Course(
+    course = Course(
         code=course_code, 
         title=course_title, 
         items=state.items, 
@@ -518,6 +517,7 @@ def parse_file(path: str) -> tuple[Course | None, list[Diagnostic]]:
 
 
 # Command-line entry point: report a notes file's diagnostics and summary.
+# Exits with status 1 if there are errors, so checks and hooks can fail on them.
 # Usage: python3 -m src.revision_graph.parser path/to/notes.md [--dump]
 if __name__ == "__main__":
     argparser = argparse.ArgumentParser(description="Parse a revision-graph notes file.")
@@ -526,16 +526,16 @@ if __name__ == "__main__":
     args = argparser.parse_args()
 
     course, diagnostics = parse_file(args.path)
-    if course is not None:
-        print(f"Course Code: {course.code}")
-        print(f"Course Title: {course.title}")
-        print(f"{len(course.items)} items, {len(course.connections)} connections")
-        
-        if args.dump:
-            for item in course.items.values():
-                pprint(item)
-            for connection in course.connections:
-                pprint(connection)
+
+    print(f"Course Code: {course.code}")
+    print(f"Course Title: {course.title}")
+    print(f"{len(course.items)} items, {len(course.connections)} connections")
+    
+    if args.dump:
+        for item in course.items.values():
+            pprint(item)
+        for connection in course.connections:
+            pprint(connection)
      
     for diagnostic in diagnostics:
         print(f"{args.path}:{diagnostic.line_num}: {diagnostic.severity.value}: {diagnostic.message}")
@@ -543,4 +543,4 @@ if __name__ == "__main__":
     counts = Counter(d.severity for d in diagnostics)    
     print(f"{counts[Severity.ERROR]} errors, {counts[Severity.WARNING]} warnings")   
 
-    sys.exit(1 if course is None else 0)
+    sys.exit(1 if counts[Severity.ERROR] != 0 else 0)
