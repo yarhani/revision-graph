@@ -221,7 +221,8 @@ def handle_item_fields(labeled_line: LabeledLine, state: ParseState) -> None:
         key = key.strip().lower()
         value = value.strip()
 
-        if key not in ALLOWED_FIELDS[item.letter]:
+        attr = FIELD_WORDS.get(key)
+        if attr not in ALLOWED_FIELDS[item.letter]:
             report(state, labeled_line.line_num, Severity.ERROR, f"{key!r} is unknown or not allowed in {item.letter} item {item.id!r}")
             continue
         if getattr(item, FIELD_WORDS[key]):
@@ -230,8 +231,6 @@ def handle_item_fields(labeled_line: LabeledLine, state: ParseState) -> None:
         if not value:
             report(state, labeled_line.line_num, Severity.WARNING, f"field {key!r} was empty, so a value was not assigned")
             continue
-
-        attr = FIELD_WORDS[key]
 
         if attr == "aliases" or attr in LINK_FIELDS:
             value = [part.strip() for part in value.split(",") if part.strip()]
