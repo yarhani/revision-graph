@@ -15,12 +15,12 @@ from .model import (
     OPENER_WORDS,
     SYMMETRIC,
     Clause,
-    Course,
     Connection,
+    Course,
     Entry,
     Item,
     Opener,
-    Unknown
+    Unknown,
 )
 
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
@@ -84,9 +84,6 @@ def classify(line_text: str) -> str:
     return "unknown"
 
 
-# TODO: Replace labeled_lines.append(record) with yield record, and remove the list. The function then hands over one record at a time, as each line is labelled, and the storing stage pulls each record as soon as it is produced:
-# for record in label_lines(lines):
-#    handle_line(record, state)
 def label_lines(lines: list[str]) -> list[LabeledLine]:
     """Return a list of labeled lines, given a list of lines
     """
@@ -121,6 +118,7 @@ def report(state: ParseState, line: int, severity: Severity, message: str) -> No
     """Record a problem found while parsing."""
     state.diagnostics.append(Diagnostic(line_num=line, severity=severity, message=message))
 
+
 # Create a placeholder item where necessary
 def start_placeholder(state: ParseState, line_num: int, prefix: str) -> Item:
     """Create, store and make current a '?' item for content with no valid heading.
@@ -135,7 +133,6 @@ def start_placeholder(state: ParseState, line_num: int, prefix: str) -> Item:
     state.items[item_id] = item
     state.current_item = item
     return item
-
 
 
 def handle_section_heading(labeled_line: LabeledLine, state: ParseState) -> None:
@@ -385,7 +382,6 @@ def handle_block_text(labeled_line: LabeledLine, state: ParseState) -> None:
     else:
         entries[-1].text = entries[-1].text + "\n" + text
     
-
 
 def handle_line(labeled_line: LabeledLine, state: ParseState) -> None:
     if state.current_section == "METADATA" and labeled_line.label != "section_heading":
