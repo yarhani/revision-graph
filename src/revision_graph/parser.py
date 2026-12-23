@@ -1,8 +1,12 @@
+import argparse
 import re
+import sys
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+from pprint import pprint
 
 from .model import (
     ALLOWED_CONNECTIONS,
@@ -514,10 +518,30 @@ def parse_file(path: str) -> tuple[Course | None, list[Diagnostic]]:
     return course, diagnostics
 
 
-
-# Debugging entry point: print each line's number, label and text.
-# Usage: python3 -m src.revision_graph.parser path/to/notes.md
+# Command-line entry point: report a notes file's diagnostics and summary.
+# Usage: python3 -m src.revision_graph.parser path/to/notes.md [--dump]
 if __name__ == "__main__":
-    pass
-#     for record in parse_file(sys.argv[1]):
-#         print(f"{record.line_num:4}  {record.label:16}  {record.text!r}")
+    argparser = argparse.ArgumentParser(description="Parse a revision-graph notes file.")
+    argparser.add_argument("path", help="the notes file to parse")
+    argparser.add_argument("--dump", action="store_true", help="print every item and connection")
+    args = argparser.parse_args()
+
+    course, diagnostics = parse_file(args.path)
+    if course is not None:
+        print(f"Course Code: {course.code}")
+        print(f"Course Title: {course.title}")
+        print(f"{len(course.items)} items, {len(course.connections)} connections")
+        
+        if args.dump:
+            for item in course.items.values():
+                pprint(item)
+            for connection in course.connections:
+                pprint(connection)
+     
+    for diagnostic in diagnostics:
+        print(f"{args.path}:{diagnostic.line_num}: {diagnostic.severity.value}: {diagnostic.message}")
+
+    counts = Counter(d.severity for d in diagnostics)    
+    print(f"{counts[Severity.ERROR]} errors, {counts[Severity.WARNING]} warnings")   
+
+    sys.exit(1 if course is None else 0)
