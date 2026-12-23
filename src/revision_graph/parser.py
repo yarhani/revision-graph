@@ -136,6 +136,10 @@ def handle_section_heading(labeled_line: LabeledLine, state: ParseState) -> None
     Items that follow belong to this section until the next section
     heading.
     """
+
+    state.current_item = None
+    state.current_opener = None
+    
     state.current_section = labeled_line.text.removeprefix("# ").strip()
 
 
@@ -145,6 +149,8 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     Problems are reported, but an item is always created where possible,
     so that the lines under the heading have somewhere to go.
     """
+    
+    state.current_opener = None
 
     line_text = labeled_line.text
     m = ITEM_HEADING.match(line_text)
