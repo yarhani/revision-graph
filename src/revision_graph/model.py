@@ -48,7 +48,7 @@ class Definition(Item):
 
     # Set by openers and the list entry handler
     conditions: list[Entry] = field(default_factory=list)
-    statement: str = ""
+    statement: list[Entry] = field(default_factory=list)
 
 @dataclass(kw_only=True)
 class Clause:
@@ -66,7 +66,7 @@ class Fact(Item):
 
     # Set by field lines 
     follows_from: list[str] = field(default_factory=list)
-    proof_notes: str
+    proof_notes: list[Entry] = field(default_factory=list)
 
     # Set by openers and the list entry handler
     clauses: list[Clause] = field(default_factory=list)                                         # `then`
@@ -106,7 +106,7 @@ class Application(Item):
     similar_proof: list[str] = field(default_factory=list)
 
     # Set by openers and the list entry handler
-    statement: str
+    statement: list[Entry] = field(default_factory=list)
     proof_steps: list[Entry] = field(default_factory=list)
 
 
@@ -119,7 +119,7 @@ class Counterexample(Item):
     shows_necessity: list[str] = field(default_factory=list)
 
     # Set by openers and the list entry handler
-    statement: str
+    statement: list[Entry] = field(default_factory=list)
     proof_steps: list[Entry] = field(default_factory=list)    
 
 
@@ -129,7 +129,7 @@ class Unknown(Item):
 
     # Set by field lines 
     well_defined_by: list[str] = field(default_factory=list)
-    proof_notes: str
+    proof_notes: list[Entry] = field(default_factory=list)
     follows_from: list[str] = field(default_factory=list)
     similar_proof: list[str] = field(default_factory=list)
     justified_by: list[str] = field(default_factory=list)
@@ -140,7 +140,7 @@ class Unknown(Item):
     # Set by openers and the list entry handler
     clauses: list[Clause] = field(default_factory=list)
     conditions: list[Entry] = field(default_factory=list)
-    statement: str
+    statement: list[Entry] = field(default_factory=list)
     proof_steps: list[Entry] = field(default_factory=list)
     method: list[Entry] = field(default_factory=list)
 
@@ -158,20 +158,19 @@ HAS_CLAUSES = (Fact, Proposition, Unknown)
 # --------------------------------------------------------------------------
 FIELD_WORDS = {"num": "num", "aliases": "aliases", "check": "check", "well-defined by": "well_defined_by", 
     "well defined by": "well_defined_by", "follows from": "follows_from", "similar proof": "similar_proof",
-    "justified by": "justified_by", "application of": "application_of", "shows necessity": "shows_necessity",
-    "proof notes": "proof_notes"}
+    "justified by": "justified_by", "application of": "application_of", "shows necessity": "shows_necessity"}
 
 
 UNIVERSAL_FIELDS = frozenset({"num", "aliases", "check"})
 
 ALLOWED_FIELDS: dict[str, frozenset[str]] = {
     "D": UNIVERSAL_FIELDS | frozenset({"well_defined_by"}),
-    "F": UNIVERSAL_FIELDS | frozenset({"follows_from", "proof_notes"}),
+    "F": UNIVERSAL_FIELDS | frozenset({"follows_from"}),
     "P": UNIVERSAL_FIELDS | frozenset({"similar_proof"}),
     "X": UNIVERSAL_FIELDS | frozenset({"justified_by"}),
     "A": UNIVERSAL_FIELDS | frozenset({"application_of", "similar_proof"}),
     "C": UNIVERSAL_FIELDS | frozenset({"shows_necessity, similar_proof"}),
-    "?": UNIVERSAL_FIELDS | frozenset({"well_defined_by", "follows_from", "proof_notes",
+    "?": UNIVERSAL_FIELDS | frozenset({"well_defined_by", "follows_from",
         "similar_proof", "justified_by", "application_of", "shows_necessity"}),
 }
 
@@ -184,6 +183,7 @@ class Opener(Enum):
     ANDIF = "andif"
     THEN = "then"
     PROOF = "proof"
+    PROOFNOTES = "proof_notes"
     METHOD = "method"
     TAKE = "take"
     NOTE = "note"
@@ -195,6 +195,7 @@ OPENER_ATTRIBUTES: dict[Opener, str] = {
     Opener.ANDIF: "conditions",
     Opener.THEN: "conclusions",
     Opener.PROOF: "proof_steps",
+    Opener.PROOFNOTES: "proof_notes",
     Opener.DEF: "definition",
     Opener.METHOD: "method",
     Opener.TAKE: "take",
@@ -206,7 +207,7 @@ OPENER_ATTRIBUTES: dict[Opener, str] = {
 UNIVERSAL_OPENERS = frozenset({Opener.NOTE, Opener.WARN})
 ALLOWED_OPENERS: dict[str, frozenset[Opener]] = {
     "D": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.DEF}),
-    "F": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.ANDIF, Opener.THEN}),
+    "F": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.ANDIF, Opener.THEN, Opener.PROOFNOTES}),
     "P": UNIVERSAL_OPENERS | frozenset({Opener.IF, Opener.ANDIF, Opener.THEN, Opener.PROOF}),
     "X": UNIVERSAL_OPENERS | frozenset({Opener.METHOD}),
     "A": UNIVERSAL_OPENERS | frozenset({Opener.TAKE, Opener.THEN, Opener.PROOF}),
@@ -254,7 +255,7 @@ ATTRIBUTE_CONNECTIONS: dict[str, ConnectionType] = {
 LINK_FIELDS = frozenset(FIELD_WORDS.values()) & frozenset(ATTRIBUTE_CONNECTIONS)
  
 # Permitted (source types, target types) for each connection type; mirrors the spec table.
-ALLOWED: dict[ConnectionType, tuple[tuple[type[Item], ...], tuple[type[Item], ...]]] = {
+ALLOWED_CONNECTIONS: dict[ConnectionType, tuple[tuple[type[Item], ...], tuple[type[Item], ...]]] = {
     ConnectionType.CONDITION:           ((Definition,), (Definition, Proposition, Fact)),
     ConnectionType.MENTION:          ((Definition,), (Definition, Proposition, Fact, Technique, Application, Counterexample)),
     ConnectionType.PROOF:               ((Definition, Proposition, Fact, Technique),
