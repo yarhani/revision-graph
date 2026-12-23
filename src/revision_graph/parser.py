@@ -377,8 +377,27 @@ def handle_block_text(labeled_line: LabeledLine, state: ParseState) -> None:
 
 
 def handle_line(labeled_line: LabeledLine, state: ParseState) -> None:
-    pass
-
+    if state.current_section == "METADATA" and labeled_line.label != "section_heading":
+        return
+    match labeled_line.label:
+        case "blank":
+            return
+        case "math_text" | "code_text" | "code_fence":
+            handle_block_text(labeled_line, state)
+        case "section_heading" | "metadata_heading":
+            handle_section_heading(labeled_line, state)
+        case "item_heading":
+            handle_item_heading(labeled_line, state)
+        case "item_fields":
+            handle_item_fields(labeled_line, state)
+        case "item_opener":
+            handle_item_opener(labeled_line, state)
+        case "list_entry":
+            handle_list_entry(labeled_line, state)
+        case "unknown":
+            report(state, labeled_line.line_num, Severity.ERROR, "unrecognised line {labeled_line.text!r}; ignored")
+        case _:
+            raise AssertionError(f"no handler for label {labeled_line.label!r}")
 
 
 
