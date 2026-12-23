@@ -19,8 +19,7 @@ from .model import (
 MATH_BLOCK_DELIM = re.compile(r"(?<!\$)\$\$(?!\$)")
 ITEM_HEADING = re.compile(r"^## ([A-Z])(?: (\S+))? *$")
 FIELD_DELIMS = re.compile(r":(\|:)*")
-BULLET = re.compile(r"^([\t ]*)[-*+] (.*)$")
-STEP = re.compile(r"^([\t ]*)\d+[.)] (.*)$")
+LIST_ENTRY = re.compile(r"^([\t ]*)(?:[-*+]|\d+[.)]) (.*)$")
 WIKILINK = re.compile(r"\[\[([^\[\]]+)\]\]")
 
 @dataclass(kw_only=True)
@@ -55,7 +54,7 @@ class ParseState:
 
 def classify(line_text: str) -> str:
     """Return a label for one line: 'blank', 'metadata_heading', 'code_fence', 'section_heading',
-    'item_heading', 'item_fields', 'item_opener', 'item_bullet', 'item_step', or 'unknown'.
+    'item_heading', 'item_fields', 'item_opener', 'list_entry', or 'unknown'.
     """
 
     if line_text.strip() == "":
@@ -72,10 +71,8 @@ def classify(line_text: str) -> str:
         return "item_fields"
     if line_text.lower().rstrip(" \t") in OPENER_WORDS:
         return "item_opener"
-    if BULLET.match(line_text):
-        return "item_bullet"
-    if STEP.match(line_text):
-        return "item_step"
+    if LIST_ENTRY.match(line_text):
+        return "list_entry"
     return "unknown"
 
 
@@ -228,9 +225,9 @@ def handle_item_fields(labeled_line: LabeledLine, state: ParseState) -> None:
 def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
     """Make an opener line ('if', 'then', 'def', ...) the current opener.
 
-    Later bullets and steps go to the block it opens. An opener before any
+    Later list entries go to the block it opens. An opener before any
     item starts an orphan placeholder. An opener not allowed for the item's
-    type is reported, and its block is ignored by the bullet handler. For
+    type is reported, and its block is ignored by the list entry handler. For
     items with clauses, 'if', 'andif', 'then' and 'proof' also check the
     clause order and start new clauses as needed.
     """
@@ -298,21 +295,32 @@ def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
                 pass
      
 
-def handle_item_bullet(labeled_line: LabeledLine, state: ParseState) -> None:
+def handle_list_entry(labeled_line: LabeledLine, state: ParseState) -> None:
+    """Store a bullet or numbered step in the block opened by the current opener.
+
+    The entry goes to the current clause if it holds that block, otherwise
+    to the item. Its depth comes from the indent (one tab or 4 spaces per
+    level); malformed indents and jumps of more than one level are corrected
+    with a warning. Entries before any item or opener are reported and
+    dropped; entries in a block ignored at its opener are dropped silently.
+    Step numbers are not stored.
+    """
+
     item = state.current_item
     opener = state.current_opener
 
     if item is None or opener is None:
         report(state, labeled_line.line_num, Severity.ERROR,
-            "bullet before any item heading or opener; ignored")
+            "list entry before any item heading or opener; ignored")
         return
 
     if opener not in ALLOWED_OPENERS[item.letter]:
         return        # already reported at the opener; discard silently
 
-    m = BULLET.match(labeled_line.text)
+    m = LIST_ENTRY.match(labeled_line.text)
     assert m is not None
     indent, content = m.groups()
+    content = content.rstrip()
     if " " in indent:
         # Space indents: 4 per level
         if "\t" in indent or len(indent) % 4 != 0:
@@ -338,9 +346,6 @@ def handle_item_bullet(labeled_line: LabeledLine, state: ParseState) -> None:
     entry = Entry(depth=new_depth, text=content, line_num=labeled_line.line_num)
     entries.append(entry)
     
-
-def handle_item_step():
-    pass
 
 def handle_line(labeled_line: LabeledLine, state: str) -> None:
     pass

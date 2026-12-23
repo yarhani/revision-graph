@@ -43,13 +43,13 @@ class Entry:
 class Definition(Item):
     letter: ClassVar[str] = "D"
 
-    # Set by openers and the bullet handler
+    # Set by openers and the list entry handler
     conditions: list[Entry] = field(default_factory=list)
     statement: str = ""
 
 @dataclass(kw_only=True)
 class Clause:
-    # Set by openers, the bullet handler, and the steps handler
+    # Set by openers and the list entry handler
     conditions: list[Entry] = field(default_factory=list)   # the `if`, then each `andif`
     conclusions: list[Entry] = field(default_factory=list)                                         # the `then`
     proof_steps: list[Entry] = field(default_factory=list)
@@ -64,7 +64,7 @@ class Fact(Item):
     # Set by field lines 
     follows_from: list[str] = field(default_factory=list)
 
-    # Set by openers and the bullet handler
+    # Set by openers and the list entry handler
     clauses: list[Clause] = field(default_factory=list)                                         # `then`
     proof_notes: list[str] = field(default_factory=list)
 
@@ -79,7 +79,7 @@ class Proposition(Item):
     similar_proof: list[str] = field(default_factory=list)
 
 
-    # Set by openers, the bullet handler, and the steps handler
+    # Set by openers and the list entry handler
     clauses: list[Clause] = field(default_factory=list)
  
 
@@ -91,7 +91,7 @@ class Counterexample(Item):
     similar_proof: list[str] = field(default_factory=list)
     checks_condition: list[str] = field(default_factory=list)
 
-    # Set by openers, the bullet handler, and the steps handler
+    # Set by openers and the list entry handler
     statement: str
     proof_steps: list[Entry] = field(default_factory=list)    
 
@@ -100,7 +100,7 @@ class Counterexample(Item):
 class Technique(Item):
     letter: ClassVar[str] = "X"
 
-    # Set by openers and the bullet handler
+    # Set by openers and the list entry handler
     method: str
  
  
@@ -111,7 +111,7 @@ class Application(Item):
     # Set by field lines 
     similar_proof: list[str] = field(default_factory=list)
 
-    # Set by openers, the bullet handler, and the steps handler
+    # Set by openers and the list entry handler
     statement: str
     proof_steps: list[Entry] = field(default_factory=list)
 
@@ -126,7 +126,7 @@ class Unknown(Item):
     checks_condition: list[str] = field(default_factory=list)
 
 
-    # Set by openers, the bullet handler, and the steps handler
+    # Set by openers and the list entry handler
     clauses: list[Clause] = field(default_factory=list)
     statement: str
     proof_steps: list[Entry] = field(default_factory=list)
