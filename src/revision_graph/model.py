@@ -275,7 +275,7 @@ class Connection:
     source: str                    # id of the prerequisite (arrow tail), as in the spec's "From"
     target: str                    # id of the item that uses it (arrow head), the spec's "To"
     letter: ConnectionType
-    line_num: int                      # where the connection was created, for diagnostics
+    line_num: int = field(compare=False)    # where the connection was created, for diagnostics
  
  
 # --------------------------------------------------------------------------
