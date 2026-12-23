@@ -51,6 +51,14 @@ class LabeledLine:
 
 
 class Severity(Enum):
+    """How much a diagnostic matters. Neither severity stops the course being built.
+
+    ERROR: the course leaves out or misplaces something the file says, so the
+    affected part should not be trusted until the file is fixed.
+    WARNING: the course shows what the file says, but something looks wrong
+    or was corrected in a harmless way.
+    """
+    
     ERROR = "error"
     WARNING = "warning"
 
@@ -202,7 +210,7 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     # Line numbers are unique and real IDs never contain '#'.
     if item_id in state.items:
         new_id = f"{item_id}#{labeled_line.line_num}"
-        report(state, labeled_line.line_num, Severity.WARNING, f"duplicate ID {item_id!r}; renamed to {new_id!r}")
+        report(state, labeled_line.line_num, Severity.ERROR, f"duplicate ID {item_id!r}; renamed to {new_id!r}")
         item_id = new_id
 
     cls = ITEM_CLASSES[letter]
@@ -293,7 +301,7 @@ def handle_item_opener(labeled_line: LabeledLine, state: ParseState) -> None:
                 item.clauses.append(Clause())
             case Opener.ANDIF:
                 if clause is None:
-                    report(state, labeled_line.line_num, Severity.ERROR,
+                    report(state, labeled_line.line_num, Severity.WARNING,
                         f"'andif' with no earlier clause in {item.id!r}; use 'if' for the first clause")
                 elif not clause.conclusions:
                     report(state, labeled_line.line_num, Severity.ERROR,
@@ -392,8 +400,6 @@ def handle_block_text(labeled_line: LabeledLine, state: ParseState) -> None:
     entries = getattr(target, attr)
 
     if not entries:
-        report(state, labeled_line.line_num, Severity.WARNING, 
-            "block before any list entry; added to a new list entry")
         entries.append(Entry(depth=0, text=text, line_num=labeled_line.line_num))
     else:
         entries[-1].text = entries[-1].text + "\n" + text
@@ -449,7 +455,7 @@ def find_connections(item: Item, state:ParseState) -> None:
                 # Brackets left over after removing real links are typos
                 leftover = WIKILINK.sub("", text)
                 if "[[" in leftover or "]]" in leftover:
-                    report(state, line_num, Severity.WARNING,
+                    report(state, line_num, Severity.ERROR,
                            f"unclosed or stray '[[' or ']]' in {item.id!r}; text there is not read as a link")
 
                 for linked_id in WIKILINK.findall(text):
@@ -468,7 +474,7 @@ def find_connections(item: Item, state:ParseState) -> None:
                     if not isinstance(source_item, Unknown) and not isinstance(item, Unknown):
                         allowed_sources, allowed_targets = ALLOWED_CONNECTIONS[connection_type]
                         if not isinstance(source_item, allowed_sources) or not isinstance(item, allowed_targets):
-                            report(state, line_num, Severity.WARNING,
+                            report(state, line_num, Severity.ERROR,
                                    f"{connection_type.value!r} connection from {source_item.letter} item {linked_id!r} "
                                    f"to {item.letter} item {item.id!r} is not allowed; connection not made")
                             continue
