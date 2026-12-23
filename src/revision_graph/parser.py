@@ -13,6 +13,7 @@ from .model import (
     LINK_FIELDS,
     OPENER_ATTRIBUTES,
     OPENER_WORDS,
+    SYMMETRIC,
     Clause,
     Course,
     Connection,
