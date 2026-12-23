@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from .model import (
+    ALLOWED_CONNECTIONS,
     ALLOWED_FIELDS,
     ALLOWED_OPENERS,
     ATTRIBUTE_CONNECTIONS,
