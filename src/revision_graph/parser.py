@@ -182,6 +182,8 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
     # If there is no ID, treat the node as a draft. Give it a
     # unique placeholder ID; drafts are kept out of the graph.
     if item_id is None:
+        report(state, labeled_line.line_num, Severity.WARNING,
+            f"item without ID; renamed to draft#{labeled_line.line_num}")
         item_id = f"draft#{labeled_line.line_num}"
 
     # Rename rather than skip, so the duplicate's content stays visible.
