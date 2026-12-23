@@ -287,6 +287,7 @@ class Course:
     """All items and connections from one lecture-notes file. Holds data only."""
  
     code: str                      # e.g. "A8"
+    title: str | None = None       # e.g. "a8-probability"
     items: dict[str, Item] = field(default_factory=dict)
     connections: list[Connection] = field(default_factory=list)
  

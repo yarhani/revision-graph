@@ -2,6 +2,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 
 from .model import (
     ALLOWED_CONNECTIONS,
@@ -179,8 +180,7 @@ def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
             f"unknown type letter {letter!r}; expected one of {', '.join(ITEM_CLASSES)}")
         letter = "?"
 
-    # If there is no ID, treat the node as a draft. Give it a
-    # unique placeholder ID; drafts are kept out of the graph.
+    # If there is no ID, treat the node as a draft. Give it a unique placeholder ID.
     if item_id is None:
         report(state, labeled_line.line_num, Severity.WARNING,
             f"item without ID; renamed to draft#{labeled_line.line_num}")
@@ -479,21 +479,45 @@ def find_connections(item: Item, state:ParseState) -> None:
                         state.connections.append(new_connection)
 
 
-def parse_file(path: str) -> list[LabeledLine]:
-    """Return a list of labeled lines of a given file
+def parse_file(path: str) -> tuple[Course | None, list[Diagnostic]]:
+    """Parse a notes file into a Course.
+
+    The course code is the file name up to its first '_' or '-'. Returns
+    the course, or None if any error was found, together with every
+    diagnostic in line order.
     """
 
+    course_title = Path(path).stem                                  # "a8-probability"
+    course_code = course_title.partition("_")[0].partition("-")[0].upper()    # "A8"
+    
     with open(path, encoding="utf-8") as document:
-        labeled_lines = label_lines(document.read().splitlines())
-        items_collection = []
+        lines = document.read().splitlines()
 
-    return []
+    state = ParseState()
+    for labeled_line in label_lines(lines):
+        handle_line(labeled_line, state)
+
+    # TODO: additional error checks -- warn missing num, warn clause without conclusions,
+    # warn missing proof, warn alias mention without link (move them into find connections???)
+
+    for item in state.items.values():
+        find_connections(item, state)
+
+    errors = any(diag.severity is Severity.ERROR for diag in state.diagnostics)
+    course = None if errors else Course(
+        code=course_code, 
+        title=course_title, 
+        items=state.items, 
+        connections=state.connections)
+    diagnostics = sorted(state.diagnostics, key=lambda diag: diag.line_num)
+
+    return course, diagnostics
 
 
 
 # Debugging entry point: print each line's number, label and text.
 # Usage: python3 -m src.revision_graph.parser path/to/notes.md
 if __name__ == "__main__":
-    import sys
-    for record in parse_file(sys.argv[1]):
-        print(f"{record.line_num:4}  {record.label:16}  {record.text!r}")
+    pass
+#     for record in parse_file(sys.argv[1]):
+#         print(f"{record.line_num:4}  {record.label:16}  {record.text!r}")
