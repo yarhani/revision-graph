@@ -186,7 +186,7 @@ class Opener(Enum):
     ANDIF = "andif"
     THEN = "then"
     PROOF = "proof"
-    PROOFNOTES = "proof_notes"
+    PROOFNOTES = "proof notes"
     METHOD = "method"
     TAKE = "take"
     NOTE = "note"
