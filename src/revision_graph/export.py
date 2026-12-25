@@ -10,9 +10,11 @@ import argparse
 import sys
 
 from .model import (
+    ALLOWED_OPENERS,
     HAS_CLAUSES,
     ConnectionType,
     Course,
+    Opener,
 )
 from .parser import (
     parse_file,
@@ -65,7 +67,11 @@ def to_dot(course: Course) -> str:
 
         conditions = colour_text(count_attributes(holders, "conditions"), "green") + "," if count_attributes(holders, "conditions") else ""    
         statements = next((colour_text(c, "purple") for attr in STATEMENT_BLOCKS if (c := count_attributes(holders, attr))), "")
-        proof_steps = ";" + colour_text(count_attributes(holders, "proof_steps"), "#C62828") if count_attributes(holders, "proof_steps") else ""
+        proof_steps = (
+            ";" + colour_text(count_attributes(holders, "proof_steps"), "#C62828")
+            if Opener.PROOF in ALLOWED_OPENERS[item.letter] and count_attributes(holders, "proof_steps")
+            else ""
+        )
         count = conditions + statements + proof_steps
         label = f"{item.id}&#160;{count}" if count else item.id
 
