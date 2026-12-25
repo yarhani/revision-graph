@@ -7,7 +7,9 @@ module to print a notes file's graph as DOT text, ready to pipe into dot.
 """
 
 import argparse
+import subprocess
 import sys
+from pathlib import Path
 
 from .model import (
     ALLOWED_OPENERS,
@@ -20,25 +22,25 @@ from .parser import (
     parse_file,
 )
 
-NODE_STYLES: dict[str, str] = {
-    "D": 'shape=box, style=filled, penwidth=2.5 color=green, fillcolor="#E8F5E9"',
-    "F": 'shape=box, style=filled, penwidth=2.5, color=purple, fillcolor="#F3E5F5"',
-    "P": 'shape=box, style=filled, penwidth=2.5, color=red, fillcolor="#FFEBEE"',
-    "X": 'shape=box, style=filled, penwidth=2.5, color=brown, fillcolor="#EFEBE9"',
-    "A": 'shape=box, style=filled, penwidth=2.5, color=orange, fillcolor="#FFF3E0"',
-    "C": 'shape=box, style=filled, penwidth=2.5, color=pink, fillcolor=#"FCE4EC"',
-    "?": 'shape=box, style=filled, penwidth=2.5, color=black, fillcolor=white',
+NODE_COLOURS: dict[str, tuple[str, str]] = {
+    "D": ("#2E7D32", "#E8F5E9"),   # green
+    "F": ("#6A1B9A", "#F3E5F5"),   # purple
+    "P": ("#C62828", "#FFEBEE"),   # red
+    "X": ("#4E342E", "#EFEBE9"),   # brown
+    "A": ("#EF6C00", "#FFF3E0"),   # orange
+    "C": ("#AD1457", "#FCE4EC"),   # pink
+    "?": ("#000000", "#FFFFFF"),   # black on white
 }
 
 EDGE_STYLES: dict[ConnectionType, str] = {
-    ConnectionType.CONDITION: 'label=c, color=green, fontcolor=green',
-    ConnectionType.MENTION: 'label=m, color=purple, fontcolor=purple',
-    ConnectionType.PROOF: 'label=p, color=red, fontcolor=red',
-    ConnectionType.WELL_DEFINEDNESS: 'label=w, color=blue, fontcolor=blue',
-    ConnectionType.TECHNIQUE_JUSTIFICATION: 'label=t, color=brown, fontcolor=brown',
-    ConnectionType.CANONICAL_APPLICATION: 'label=a, color=orange, fontcolor=orange',
-    ConnectionType.NECESSITY_OF_CONDITION: 'label=n, color=pink, fonotcolor=pink',
-    ConnectionType.SIMILARITY_OF_PROOF: 'label=s, color=grey, fontcolor=grey',
+    ConnectionType.CONDITION:               'label="c", penwidth=2.5, color="#2E7D32", fontcolor="#2E7D32"',
+    ConnectionType.MENTION:                 'label="m", penwidth=2.5, color="#6A1B9A", fontcolor="#6A1B9A"',
+    ConnectionType.PROOF:                   'label="p", penwidth=2.5, color="#C62828", fontcolor="#C62828"',
+    ConnectionType.WELL_DEFINEDNESS:        'label="w", penwidth=2.5, color="#1565C0", fontcolor="#1565C0"',
+    ConnectionType.TECHNIQUE_JUSTIFICATION: 'label="t", penwidth=2.5, color="#4E342E", fontcolor="#4E342E"',
+    ConnectionType.CANONICAL_APPLICATION:   'label="a", penwidth=2.5, color="#EF6C00", fontcolor="#EF6C00"',
+    ConnectionType.NECESSITY_OF_CONDITION:  'label="n", penwidth=2.5, color="#AD1457", fontcolor="#AD1457"',
+    ConnectionType.SIMILARITY_OF_PROOF:     'label="s", penwidth=2.5, color="#616161", fontcolor="#616161", style=dashed, dir=none',
 }
 
 STATEMENT_BLOCKS = ("conclusions", "definition", "example", "method")
@@ -59,23 +61,27 @@ def to_dot(course: Course) -> str:
     items = course.items.values()
     connections = course.connections
     
-    lines = [f'digraph "{course.code}" {{', 'node [fontname="DejaVu Sans Mono"];', 'edge [fontname="DejaVu Sans Mono"];' ]
+    lines = [f'digraph "{course.code}" {{', 'node [fontname="DejaVu Sans Mono", fontsize=15];', 'edge [fontname="DejaVu Sans Mono", fontsize=15];' ]
 
 
     for item in items:
         holders = item.clauses if isinstance(item, HAS_CLAUSES) and item.clauses else [item]
 
-        conditions = colour_text(count_attributes(holders, "conditions"), "green") + "," if count_attributes(holders, "conditions") else ""    
-        statements = next((colour_text(c, "purple") for attr in STATEMENT_BLOCKS if (c := count_attributes(holders, attr))), "")
+        outline, fill = NODE_COLOURS[item.letter]
+        style = f'shape=box, style=filled, penwidth=2.5,penwidth=2.5 color="{outline}", fillcolor="{fill}"'
+
+        letter = colour_text(item.letter, outline)
+        conditions = colour_text(count_attributes(holders, "conditions"), "#2E7D32") + "," if count_attributes(holders, "conditions") else ""    
+        statements = next((colour_text(c, "#6A1B9A") for attr in STATEMENT_BLOCKS if (c := count_attributes(holders, attr))), "")
         proof_steps = (
             ";" + colour_text(count_attributes(holders, "proof_steps"), "#C62828")
             if Opener.PROOF in ALLOWED_OPENERS[item.letter] and count_attributes(holders, "proof_steps")
             else ""
         )
         count = conditions + statements + proof_steps
-        label = f"{item.id}&#160;{count}" if count else item.id
+        label = f"{letter} {item.id} {count}" if count else f"{letter}&#160;{item.id}"
 
-        lines.append(f'    "{item.id}" [label=<{label}>, {NODE_STYLES[item.letter]}];')
+        lines.append(f'    "{item.id}" [label=<{label}>, {style}];')
     
     for connection in connections:
         lines.append(f'    "{connection.source}" -> "{connection.target}" [{EDGE_STYLES[connection.letter]}];')
@@ -84,13 +90,27 @@ def to_dot(course: Course) -> str:
     return "\n".join(lines)
 
 
+def to_svg(dot_text: str) -> str:
+    """Render DOT text to SVG with Graphviz, keeping spaces in labels."""
+    result = subprocess.run(
+        ["dot", "-Tsvg"],
+        input=dot_text,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout.replace("<svg ", '<svg xml:space="preserve" ', 1)
 
-# Command-line entry point: write a notes file's graph as DOT text.
-# Diagnostics go to standard error, so standard output can be piped to dot:
+
+# Command-line entry point: export a notes file's graph.
+# Diagnostics go to standard error. With -o, the graph is written as SVG;
+# without it, DOT text is printed to standard output:
+#   python3 -m src.revision_graph.export path/to/notes.md -o out/a0.svg
 #   python3 -m src.revision_graph.export path/to/notes.md | dot -Tsvg -o out/a0.svg
 if __name__ == "__main__":
     argparser = argparse.ArgumentParser(description="Write a revision-graph notes file as a DOT graph.")
     argparser.add_argument("path", help="the notes file to convert")
+    argparser.add_argument("-o", "--output", help="write the graph as SVG to this file")
     args = argparser.parse_args()
 
     course, diagnostics = parse_file(args.path)
@@ -100,4 +120,11 @@ if __name__ == "__main__":
         print(f"{args.path}:{diagnostic.line_num}: {diagnostic.severity.value}: {diagnostic.message}",
               file=sys.stderr)
 
-    print(to_dot(course))
+
+    dot_text = to_dot(course)
+    if args.output:
+        output = Path(args.output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(to_svg(dot_text), encoding="utf-8")
+    else:
+        print(dot_text)
