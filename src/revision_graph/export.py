@@ -1,0 +1,96 @@
+"""Export a revision-graph Course to other formats.
+
+to_dot writes the course as a Graphviz DOT graph: one node per item,
+labelled with its ID and coloured counts of conditions, statements and
+proof steps, and one edge per connection, styled by type. Run as a
+module to print a notes file's graph as DOT text, ready to pipe into dot.
+"""
+
+import argparse
+import sys
+
+from .model import (
+    HAS_CLAUSES,
+    ConnectionType,
+    Course,
+)
+from .parser import (
+    parse_file,
+)
+
+NODE_STYLES: dict[str, str] = {
+    "D": 'shape=box',
+    "F": 'shape=box, style=dashed',
+    "P": 'shape=box, style=dashed',
+    "X": 'shape=hexagon',
+    "A": 'shape=note',
+    "C": 'shape=octagon',
+    "?": 'shape=box, style=dotted',
+}
+
+EDGE_STYLES: dict[ConnectionType, str] = {
+    ConnectionType.CONDITION: 'color=blue',
+    ConnectionType.MENTION: 'color=black',
+    ConnectionType.PROOF: 'color=red',
+    ConnectionType.WELL_DEFINEDNESS: 'color=pink',
+    ConnectionType.TECHNIQUE_JUSTIFICATION: 'color=blue',
+    ConnectionType.CANONICAL_APPLICATION: '',
+    ConnectionType.NECESSITY_OF_CONDITION: '',
+    ConnectionType.SIMILARITY_OF_PROOF: '',
+}
+
+STATEMENT_BLOCKS = ("conclusions", "definition", "example", "method")
+
+
+def count_attributes(holders, attr: str) -> str:
+    """Counts of attr in each holder, joined with '+', or '' if none has it."""
+    if not any(hasattr(h, attr) for h in holders):
+        return ""
+    return "+".join(str(len(getattr(h, attr, []))) for h in holders)
+
+def colour_text(text: str, colour: str) -> str:
+    return f'<FONT COLOR="{colour}">{text}</FONT>' if text else ""
+
+
+def to_dot(course: Course) -> str:
+
+    items = course.items.values()
+    connections = course.connections
+    
+    lines = [f'digraph "{course.code}" {{']
+
+
+    for item in items:
+        holders = item.clauses if isinstance(item, HAS_CLAUSES) and item.clauses else [item]
+
+        conditions = colour_text(count_attributes(holders, "conditions"), "green") + ", " if count_attributes(holders, "conditions") else ""    
+        statements = next((colour_text(c, "purple") for attr in STATEMENT_BLOCKS if (c := count_attributes(holders, attr))), "")
+        proof_steps = "; " + colour_text(count_attributes(holders, "proof_steps"), "red") if count_attributes(holders, "proof_steps") else ""
+        count = conditions + statements + proof_steps
+
+        lines.append(f'    "{item.id}" [label=<{item.id} {count}>, {NODE_STYLES[item.letter]}];')
+    
+    for connection in connections:
+        lines.append(f'    "{connection.source}" -> "{connection.target}" [{EDGE_STYLES[connection.letter]}];')
+
+    lines.append("}")
+    return "\n".join(lines)
+
+
+
+# Command-line entry point: write a notes file's graph as DOT text.
+# Diagnostics go to standard error, so standard output can be piped to dot:
+#   python3 -m src.revision_graph.export path/to/notes.md | dot -Tsvg -o out/a0.svg
+if __name__ == "__main__":
+    argparser = argparse.ArgumentParser(description="Write a revision-graph notes file as a DOT graph.")
+    argparser.add_argument("path", help="the notes file to convert")
+    args = argparser.parse_args()
+
+    course, diagnostics = parse_file(args.path)
+
+    # Keep standard output for the DOT text alone
+    for diagnostic in diagnostics:
+        print(f"{args.path}:{diagnostic.line_num}: {diagnostic.severity.value}: {diagnostic.message}",
+              file=sys.stderr)
+
+    print(to_dot(course))
