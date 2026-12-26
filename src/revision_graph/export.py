@@ -16,7 +16,6 @@ from .model import (
     HAS_CLAUSES,
     ConnectionType,
     Course,
-    Entry,
     Opener,
 )
 from .parser import (
