@@ -27,7 +27,7 @@ NODE_COLOURS: dict[str, tuple[str, str]] = {
     "D": ("#2E7D32", "#E8F5E9"),   # green
     "F": ("#6A1B9A", "#F3E5F5"),   # purple
     "P": ("#C62828", "#FFEBEE"),   # red
-    "X": ("#4E342E", "#EFEBE9"),   # brown
+    "X": ("#00838F", "#E0F7FA"),   # teal
     "A": ("#EF6C00", "#FFF3E0"),   # orange
     "C": ("#AD1457", "#FCE4EC"),   # pink
     "?": ("#000000", "#FFFFFF"),   # black on white
@@ -37,8 +37,8 @@ EDGE_STYLES: dict[ConnectionType, str] = {
     ConnectionType.CONDITION:               'label="c", penwidth=2.5, color="#2E7D32", fontcolor="#2E7D32"',
     ConnectionType.MENTION:                 'label="m", penwidth=2.5, color="#6A1B9A", fontcolor="#6A1B9A"',
     ConnectionType.PROOF:                   'label="p", penwidth=2.5, color="#C62828", fontcolor="#C62828"',
-    ConnectionType.WELL_DEFINEDNESS:        'label="w", penwidth=2.5, color="#1565C0", fontcolor="#1565C0"',
-    ConnectionType.TECHNIQUE_JUSTIFICATION: 'label="t", penwidth=2.5, color="#4E342E", fontcolor="#4E342E"',
+    ConnectionType.WELL_DEFINEDNESS:        'label="w", penwidth=2.5, color="#B8860B", fontcolor="#B8860B"',
+    ConnectionType.TECHNIQUE_JUSTIFICATION: 'label="t", penwidth=2.5, color="#00838F", fontcolor="#00838F"',
     ConnectionType.CANONICAL_APPLICATION:   'label="a", penwidth=2.5, color="#EF6C00", fontcolor="#EF6C00"',
     ConnectionType.NECESSITY_OF_CONDITION:  'label="n", penwidth=2.5, color="#AD1457", fontcolor="#AD1457"',
     ConnectionType.SIMILARITY_OF_PROOF:     'label="s", penwidth=2.5, color="#616161", fontcolor="#616161", style=dashed, dir=none',
@@ -77,7 +77,7 @@ def to_dot(course: Course) -> str:
         style = f'shape=box, style=filled, penwidth=2.5,penwidth=2.5 color="{outline}", fillcolor="{fill}"'
 
         letter = colour_text(item.letter, outline)
-        conditions = colour_text(count_attributes(holders, "conditions"), "#2E7D32") + "," if count_attributes(holders, "conditions") else ""    
+        conditions = colour_text(count_attributes(holders, "conditions"), "#2E7D32") + "," if count_attributes(holders, "conditions") else ""
         statements = next((colour_text(c, "#6A1B9A") for attr in STATEMENT_BLOCKS if (c := count_attributes(holders, attr))), "")
         proof_steps = (
             ";" + colour_text(count_attributes(holders, "proof_steps"), "#C62828")
