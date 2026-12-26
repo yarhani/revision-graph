@@ -16,6 +16,7 @@ from .model import (
     HAS_CLAUSES,
     ConnectionType,
     Course,
+    Entry,
     Opener,
 )
 from .parser import (
@@ -47,10 +48,15 @@ STATEMENT_BLOCKS = ("conclusions", "definition", "example", "method")
 
 
 def count_attributes(holders, attr: str) -> str:
-    """Counts of attr in each holder, joined with '+', or '' if none has it."""
+    """Top-level entry counts of attr in each holder, joined with '+', or '' if none has it."""
     if not any(hasattr(h, attr) for h in holders):
         return ""
-    return "+".join(str(len(getattr(h, attr, []))) for h in holders)
+    return "+".join(
+        str(sum(1 for entry in getattr(h, attr) if entry.depth == 0))
+        for h in holders
+        if hasattr(h, attr)
+    )
+
 
 def colour_text(text: str, colour: str) -> str:
     return f'<FONT COLOR="{colour}"><B>{text}</B></FONT>' if text else ""
