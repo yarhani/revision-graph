@@ -41,7 +41,7 @@ EDGE_STYLES: dict[ConnectionType, str] = {
     ConnectionType.TECHNIQUE_JUSTIFICATION: 'label="t", penwidth=2.5, color="#00838F", fontcolor="#00838F"',
     ConnectionType.CANONICAL_APPLICATION:   'label="a", penwidth=2.5, color="#EF6C00", fontcolor="#EF6C00"',
     ConnectionType.NECESSITY_OF_CONDITION:  'label="n", penwidth=2.5, color="#AD1457", fontcolor="#AD1457"',
-    ConnectionType.SIMILARITY_OF_PROOF:     'label="s", penwidth=2.5, color="#616161", fontcolor="#616161", style=dashed, dir=none',
+    ConnectionType.SIMILARITY_OF_PROOF:     'label="s", penwidth=2.5, color="#616161", fontcolor="#616161", style=dashed, dir=none, constraint=false',
 }
 
 STATEMENT_BLOCKS = ("conclusions", "definition", "example", "method")
