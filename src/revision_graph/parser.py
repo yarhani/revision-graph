@@ -171,7 +171,9 @@ def handle_section_heading(labeled_line: LabeledLine, state: ParseState) -> None
     state.current_item = None
     state.current_opener = None
     
-    state.current_section = labeled_line.text.removeprefix("# ").strip()
+    name = labeled_line.text.removeprefix("# ").strip()
+    # Normalize if the current section is METADATA
+    state.current_section = "METADATA" if name.upper() == "METADATA" else name
 
 
 def handle_item_heading(labeled_line: LabeledLine, state: ParseState) -> None:
