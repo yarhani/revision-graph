@@ -458,7 +458,8 @@ def find_connections(item: Item, state:ParseState) -> None:
                     report(state, line_num, Severity.ERROR,
                            f"unclosed or stray '[[' or ']]' in {item.id!r}; text there is not read as a link")
 
-                for linked_id in WIKILINK.findall(text):
+                for markdown_link in WIKILINK.findall(text):
+                    linked_id = markdown_link.partition("|")[0].strip()
                     if linked_id == item.id:
                         report(state, line_num, Severity.WARNING,
                                f"{item.id!r} links to itself; connection not made")
