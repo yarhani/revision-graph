@@ -97,14 +97,18 @@ def to_dot(course: Course) -> str:
 
 
 def to_svg(dot_text: str) -> str:
-    """Render DOT text to SVG with Graphviz, keeping spaces in labels."""
-    result = subprocess.run(
-        ["dot", "-Tsvg"],
-        input=dot_text,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    """Render DOT text as SVG through Graphviz.
+
+    The graph first goes through unflatten, which spreads leaf nodes over
+    several layers and stacks disconnected nodes in short chains, making a
+    wide, shallow graph narrower. The SVG keeps the spaces in labels, which
+    browsers would otherwise strip.
+    """
+    staggered = subprocess.run(
+        ["unflatten", "-l", "3", "-f", "-c", "4"],
+        input=dot_text, capture_output=True, text=True, check=True,
+    ).stdout
+    result = subprocess.run(["dot", "-Tsvg"], input=staggered, capture_output=True, text=True, check=True)
     return result.stdout.replace("<svg ", '<svg xml:space="preserve" ', 1)
 
 
