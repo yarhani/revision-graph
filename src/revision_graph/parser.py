@@ -30,7 +30,9 @@ from .model import (
     SYMMETRIC,
     Clause,
     Connection,
+    ConnectionType,
     Course,
+    Definition,
     Entry,
     Item,
     Opener,
@@ -495,6 +497,22 @@ def find_connections(item: Item, state:ParseState) -> None:
                     # Repeated connections are added only once
                     if new_connection not in state.connections:
                         state.connections.append(new_connection)
+
+    # Mention links are dropped where another non-symmetric type links the same item,
+    # since that link implies the mention
+    connections_here = [c for c in state.connections if c.target == item.id]
+    linked_by_other_type = {
+        c.source for c in connections_here
+        if c.letter is not ConnectionType.MENTION and c.letter not in SYMMETRIC
+    }
+    for c in connections_here:
+        if c.letter is ConnectionType.MENTION and c.source in linked_by_other_type:
+            state.connections.remove(c)    # mention link dropped
+        elif c.letter is ConnectionType.MENTION and not isinstance(state.items[c.source], (Definition, Unknown)):
+            # A result linked only by a mention is probably used, justified or required
+            report(state, c.line_num, Severity.WARNING,
+                    f"{state.items[c.source].letter} item {c.source!r} is only mentioned in {item.id!r}; "
+                    f"should the link be a proof, justification or well-definedness link?")
 
 
 def parse_file(path: str) -> tuple[Course, list[Diagnostic]]:
