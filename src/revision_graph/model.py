@@ -260,10 +260,10 @@ LINK_FIELDS = frozenset(FIELD_WORDS.values()) & frozenset(ATTRIBUTE_CONNECTIONS)
 # Permitted (source types, target types) for each connection type; mirrors the spec table.
 ALLOWED_CONNECTIONS: dict[ConnectionType, tuple[tuple[type[Item], ...], tuple[type[Item], ...]]] = {
     ConnectionType.CONDITION:           ((Definition,), (Definition, Proposition, Fact)),
-    ConnectionType.MENTION:          ((Definition,), (Definition, Proposition, Fact, Technique, Application, Counterexample)),
+    ConnectionType.MENTION:          ((Definition, Proposition, Fact, Technique), (Definition, Proposition, Fact, Technique, Application, Counterexample)),
     ConnectionType.PROOF:               ((Definition, Proposition, Fact, Technique),
                                    (Proposition, Fact, Counterexample, Application)),
-    ConnectionType.WELL_DEFINEDNESS:    ((Proposition,), (Definition,)),
+    ConnectionType.WELL_DEFINEDNESS:    ((Proposition, Fact,), (Definition,)),
     ConnectionType.TECHNIQUE_JUSTIFICATION:           ((Proposition,), (Technique,)),
     ConnectionType.CANONICAL_APPLICATION:   ((Technique,), (Application,)),
     ConnectionType.NECESSITY_OF_CONDITION: ((Proposition, Fact), (Counterexample,)),
