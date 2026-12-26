@@ -67,7 +67,7 @@ def to_dot(course: Course) -> str:
     items = course.items.values()
     connections = course.connections
 
-    lines = [f'digraph "{course.code}" {{', 'mclimit=4;', 'concentrate=true;', 'node [fontname="DejaVu Sans Mono", fontsize=15];', 'edge [fontname="DejaVu Sans Mono", fontsize=15];' ]
+    lines = [f'digraph "{course.code}" {{', 'mclimit=4;', 'node [fontname="DejaVu Sans Mono", fontsize=15];', 'edge [fontname="DejaVu Sans Mono", fontsize=15];' ]
 
 
     for item in items:
