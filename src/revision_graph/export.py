@@ -167,7 +167,6 @@ def to_dot(course: Course) -> str:
     tags_of: dict[str, list[tuple[str, ConnectionType]]] = {}
     for c in hidden:
         tags_of.setdefault(c.target, []).append((c.source, c.letter))
-    print([key for key in edge_counts(connections) if key[0] == "by_minimality"], file=sys.stderr)
 
     for item in items:
         holders = item.clauses if isinstance(item, HAS_CLAUSES) and item.clauses else [item]
