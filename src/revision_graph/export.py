@@ -7,6 +7,7 @@ module to print a notes file's graph as DOT text, ready to pipe into dot.
 """
 
 import argparse
+import math
 import subprocess
 import sys
 from collections import Counter
@@ -65,11 +66,14 @@ REVISION_WEIGHTS: dict[str, float] = {
 
 MIN_FONTSIZE = 7
 MAX_FONTSIZE = 40
-SCALING_EXPONENT = 0.5
+LOGISTIC_STEEPNESS = 10    # higher: sharper split between small and big
+LOGISTIC_CENTRE = 0.5      # fraction of the weight range where the split falls
 
 HUB_THRESHOLD = 2   # cross-section c/m edges a definition needs to count as a hub
 HUB_EDGE_TYPES = (ConnectionType.CONDITION, ConnectionType.MENTION)
 
+def logistic(x: float) -> float:
+    return 1 / (1 + math.exp(-LOGISTIC_STEEPNESS * (x - LOGISTIC_CENTRE)))
 
 def count_attributes(holders, attr: str) -> str:
     """Top-level entry counts of attr in each holder, joined with '+', or '' if none has it."""
@@ -126,7 +130,9 @@ def node_fontsize(weight: float, min_weight: float, max_weight: float) -> int:
     """Font size scaled so the course's weights span the full range of sizes."""
     if max_weight == min_weight:
         return MIN_FONTSIZE
-    scaling = ((weight - min_weight) / (max_weight - min_weight)) ** SCALING_EXPONENT
+    scaling = (weight - min_weight) / (max_weight - min_weight)
+    low, high = logistic(0), logistic(1)
+    scaling = (logistic(scaling) - low) / (high - low)
     return round(MIN_FONTSIZE + (MAX_FONTSIZE - MIN_FONTSIZE) * scaling)
 
 
