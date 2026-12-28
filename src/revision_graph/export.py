@@ -89,7 +89,8 @@ def to_dot(course: Course) -> str:
         lines.append(f'    "{item.id}" [label=<{label}>, {style}];')
     
     for connection in connections:
-        lines.append(f'    "{connection.source}" -> "{connection.target}" [{EDGE_STYLES[connection.letter]}];')
+        section_weight = ", weight=3" if course.items[connection.source].section == course.items[connection.target].section else ""
+        lines.append(f'    "{connection.source}" -> "{connection.target}" [{EDGE_STYLES[connection.letter]}{section_weight}];')
 
     lines.append("}")
     return "\n".join(lines)
