@@ -90,7 +90,7 @@ def edge_counts(connections) -> Counter:
     counts: Counter = Counter()
     for c in connections:
         counts[c.target, f"{c.letter.value}_in"] += 1
-        counts[c.target, f"{c.letter.value}_out"] += 1
+        counts[c.source, f"{c.letter.value}_out"] += 1
     return counts
 
 
