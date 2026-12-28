@@ -9,6 +9,7 @@ module to print a notes file's graph as DOT text, ready to pipe into dot.
 import argparse
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 from .model import (
@@ -45,6 +46,25 @@ EDGE_STYLES: dict[ConnectionType, str] = {
 
 STATEMENT_BLOCKS = ("conclusions", "definition", "example", "method")
 
+REVISION_WEIGHTS: dict[str, float] = {
+    "conditions": 0.5,
+    "statements": 0.5,
+    "proof_steps": 1.0,
+    "c_in": 3.0,
+    "m_in": 1.0,
+    "p_in": 5.0,
+    "w_in": 1.0,
+    "t_in": 1.0,
+    "a_in": 1.0,
+    "n_in": 1.0,
+    "s": 0.0,
+}
+
+MIN_FONTSIZE = 7
+MAX_FONTSIZE = 40
+SCALING_EXPONENT = 0.5
+
+
 
 def count_attributes(holders, attr: str) -> str:
     """Top-level entry counts of attr in each holder, joined with '+', or '' if none has it."""
@@ -61,6 +81,43 @@ def colour_text(text: str, colour: str) -> str:
     return f'<FONT COLOR="{colour}"><B>{text}</B></FONT>' if text else ""
 
 
+def in_edge_counts(connections) -> Counter:
+    """Each item's incoming edges by type and direction, keyed like (id, "p_in")."""
+    counts: Counter = Counter()
+    for c in connections:
+        counts[c.target, f"{c.letter.value}_in"] += 1
+    return counts
+
+
+def revision_weight(item, holders, edges: Counter) -> float:
+    """Font size growing with how much an item asks to revise, from 8 to 20."""
+    def total(attr: str) -> int:
+        return sum(
+            sum(1 for entry in getattr(h, attr) if entry.depth == 0)
+            for h in holders
+            if hasattr(h, attr)
+        )
+
+    counts = {
+        "conditions": total("conditions"),
+        "statements": sum(total(attr) for attr in STATEMENT_BLOCKS),
+        "proof_steps": total("proof_steps"),
+    }
+    
+    weight = sum(REVISION_WEIGHTS.get(name, 0) * n for name, n in counts.items())
+    weight += sum(w * edges[item.id, name] for name, w in REVISION_WEIGHTS.items()
+                  if name.endswith(("_in", "_out")))
+    return weight
+
+
+
+def node_fontsize(weight: float, min_weight: float, max_weight: float) -> int:
+    """Font size scaled so the course's weights span the full range of sizes."""
+    if max_weight == min_weight:
+        return MIN_FONTSIZE
+    scaling = ((weight - min_weight) / (max_weight - min_weight)) ** SCALING_EXPONENT
+    return round(MIN_FONTSIZE + (MAX_FONTSIZE - MIN_FONTSIZE) * scaling)
+    
 def to_dot(course: Course) -> str:
 
     items = course.items.values()
@@ -68,12 +125,22 @@ def to_dot(course: Course) -> str:
 
     lines = [f'digraph "{course.code}" {{', 'mclimit=4;', 'node [fontname="DejaVu Sans Mono", fontsize=15];', 'splines=polyline', 'edge [fontname="DejaVu Sans Mono", fontsize=15];' ]
 
+    # Compute all node weights first, so fontsize can be scaled to the min and max weights
+    holders_of = {
+        item.id: item.clauses if isinstance(item, HAS_CLAUSES) and item.clauses else [item]
+        for item in items
+    }
+    weights = {item.id: revision_weight(item, holders_of[item.id], in_edge_counts(connections)) for item in items}
+    max_weight = max(weights.values(), default=0)
+    min_weight = min(weights.values(), default=0)
 
     for item in items:
         holders = item.clauses if isinstance(item, HAS_CLAUSES) and item.clauses else [item]
 
         outline, fill = NODE_COLOURS[item.letter]
-        style = f'shape=box, style=filled, penwidth=2.5,penwidth=2.5 color="{outline}", fillcolor="{fill}"'
+
+        size = node_fontsize(weights[item.id], min_weight, max_weight)
+        style = f'shape=box, fontsize={size}, style=filled, width=0, height=0, penwidth=2.5, color="{outline}", fillcolor="{fill}"'
 
         letter = colour_text(item.letter, outline)
         conditions = colour_text(count_attributes(holders, "conditions"), "#2E7D32") + "," if count_attributes(holders, "conditions") else ""
