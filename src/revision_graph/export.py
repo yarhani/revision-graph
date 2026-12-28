@@ -49,17 +49,18 @@ EDGE_STYLES: dict[ConnectionType, str] = {
 STATEMENT_BLOCKS = ("conclusions", "definition", "example", "method")
 
 REVISION_WEIGHTS: dict[str, float] = {
-    "conditions": 0.5,
-    "statements": 0.5,
-    "proof_steps": 1.0,
+    "conditions": 1.0,
+    "statements": 1.0,
+    "proof_steps": 3.0,
     "c_in": 3.0,
     "m_in": 1.0,
-    "p_in": 5.0,
+    "p_in": 3.0,
+    "p_out": 3.0,
     "w_in": 1.0,
     "t_in": 1.0,
     "a_in": 1.0,
     "n_in": 1.0,
-    "s": 0.0,
+    "s_in": 0.0,
 }
 
 MIN_FONTSIZE = 7
@@ -110,8 +111,14 @@ def revision_weight(item, holders, edges: Counter) -> float:
     }
     
     weight = sum(REVISION_WEIGHTS.get(name, 0) * n for name, n in counts.items())
-    weight += sum(w * edges[item.id, name] for name, w in REVISION_WEIGHTS.items()
-                  if name.endswith(("_in", "_out")))
+    weight += sum(
+        w * edges[item.id, name]
+        for name, w in REVISION_WEIGHTS.items()
+        if name.endswith("_in")
+    )
+    if item.letter in "PX":
+        weight += REVISION_WEIGHTS["p_out"] * edges[item.id, "p_out"]
+    
     return weight
 
 
@@ -160,6 +167,7 @@ def to_dot(course: Course) -> str:
     tags_of: dict[str, list[tuple[str, ConnectionType]]] = {}
     for c in hidden:
         tags_of.setdefault(c.target, []).append((c.source, c.letter))
+    print([key for key in edge_counts(connections) if key[0] == "by_minimality"], file=sys.stderr)
 
     for item in items:
         holders = item.clauses if isinstance(item, HAS_CLAUSES) and item.clauses else [item]
