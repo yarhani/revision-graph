@@ -33,6 +33,8 @@ NODE_COLOURS: dict[str, tuple[str, str]] = {
     "?": ("#000000", "#FFFFFF"),   # black on white
 }
 
+TAG_COLOURS = {ConnectionType.CONDITION: "#2E7D32", ConnectionType.MENTION: "#6A1B9A"}
+
 EDGE_STYLES: dict[ConnectionType, str] = {
     ConnectionType.CONDITION:               'penwidth=2.5, color="#2E7D32", fontcolor="#2E7D32"',
     ConnectionType.MENTION:                 'penwidth=2.5, color="#6A1B9A", fontcolor="#6A1B9A"',
@@ -64,6 +66,8 @@ MIN_FONTSIZE = 7
 MAX_FONTSIZE = 40
 SCALING_EXPONENT = 0.5
 
+HUB_THRESHOLD = 2   # cross-section c/m edges a definition needs to count as a hub
+HUB_EDGE_TYPES = (ConnectionType.CONDITION, ConnectionType.MENTION)
 
 
 def count_attributes(holders, attr: str) -> str:
@@ -81,11 +85,12 @@ def colour_text(text: str, colour: str) -> str:
     return f'<FONT COLOR="{colour}"><B>{text}</B></FONT>' if text else ""
 
 
-def in_edge_counts(connections) -> Counter:
+def edge_counts(connections) -> Counter:
     """Each item's incoming edges by type and direction, keyed like (id, "p_in")."""
     counts: Counter = Counter()
     for c in connections:
         counts[c.target, f"{c.letter.value}_in"] += 1
+        counts[c.target, f"{c.letter.value}_out"] += 1
     return counts
 
 
@@ -110,13 +115,28 @@ def revision_weight(item, holders, edges: Counter) -> float:
     return weight
 
 
-
 def node_fontsize(weight: float, min_weight: float, max_weight: float) -> int:
     """Font size scaled so the course's weights span the full range of sizes."""
     if max_weight == min_weight:
         return MIN_FONTSIZE
     scaling = ((weight - min_weight) / (max_weight - min_weight)) ** SCALING_EXPONENT
     return round(MIN_FONTSIZE + (MAX_FONTSIZE - MIN_FONTSIZE) * scaling)
+
+
+def crosses_section(connection, course: Course) -> bool:
+    """Whether a condition or mention edge leaves its source's section."""
+    source, target = course.items[connection.source], course.items[connection.target]
+    return connection.letter in HUB_EDGE_TYPES and source.section != target.section
+
+
+def foundations(course: Course) -> set[str]:
+    """Definitions with many condition or mention edges into other sections."""
+    counts = Counter(
+        c.source for c in course.connections
+        if course.items[c.source].letter == "D" and crosses_section(c, course)
+    )
+    return {item_id for item_id, n in counts.items() if n >= HUB_THRESHOLD}
+
     
 def to_dot(course: Course) -> str:
 
@@ -130,9 +150,16 @@ def to_dot(course: Course) -> str:
         item.id: item.clauses if isinstance(item, HAS_CLAUSES) and item.clauses else [item]
         for item in items
     }
-    weights = {item.id: revision_weight(item, holders_of[item.id], in_edge_counts(connections)) for item in items}
+    weights = {item.id: revision_weight(item, holders_of[item.id], edge_counts(connections)) for item in items}
     max_weight = max(weights.values(), default=0)
     min_weight = min(weights.values(), default=0)
+
+    # Hide hub edges, and display the source node as a tag on the target node
+    hubs = foundations(course)
+    hidden = [c for c in connections if c.source in hubs and crosses_section(c, course)]
+    tags_of: dict[str, list[tuple[str, ConnectionType]]] = {}
+    for c in hidden:
+        tags_of.setdefault(c.target, []).append((c.source, c.letter))
 
     for item in items:
         holders = item.clauses if isinstance(item, HAS_CLAUSES) and item.clauses else [item]
@@ -153,9 +180,23 @@ def to_dot(course: Course) -> str:
         count = conditions + statements + proof_steps
         label = f"{letter} {item.id} {count}" if count else f"{letter}&#160;{item.id}"
 
+        if item.id in tags_of:
+            tag_size = max(6, size // 1.5)
+            tags = ', '.join(
+                f'<FONT COLOR="{TAG_COLOURS[letter]}">{source}</FONT>'
+                for source, letter in sorted(tags_of[item.id])
+            )
+            label = (
+                f'<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">'
+                f'<TR><TD>{label}</TD></TR>'
+                f'<TR><TD ALIGN="LEFT"><FONT POINT-SIZE="{tag_size}" COLOR="#616161">{tags}</FONT></TD></TR>'
+                f'</TABLE>'
+            )            
         lines.append(f'    "{item.id}" [label=<{label}>, {style}];')
     
     for connection in connections:
+        if connection in hidden:
+            continue
         section_weight = ", weight=3" if course.items[connection.source].section == course.items[connection.target].section else ""
         lines.append(f'    "{connection.source}" -> "{connection.target}" [{EDGE_STYLES[connection.letter]}{section_weight}];')
 
