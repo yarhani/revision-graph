@@ -8,6 +8,7 @@ module to print a notes file's graph as DOT text, ready to pipe into dot.
 
 import argparse
 import math
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -64,10 +65,14 @@ REVISION_WEIGHTS: dict[str, float] = {
     "s_in": 0.0,
 }
 
-MIN_FONTSIZE = 7
-MAX_FONTSIZE = 40
-LOGISTIC_STEEPNESS = 10    # higher: sharper split between small and big
-LOGISTIC_CENTRE = 0.5      # fraction of the weight range where the split falls
+# First underscore with at least 8 characters before it and 6 after
+NAME_BREAK = re.compile(r"(.{8,}?_)(?=.{6})")
+SPLIT_NAME = re.compile(r'(<text[^>]*>[^<]*_)</text>\s*<text[^>]*?( x="[^"]*" y="[^"]*")[^>]*>([^<]*)</text>')
+
+MIN_FONTSIZE = 12
+MAX_FONTSIZE = 24
+LOGISTIC_STEEPNESS = 30    # higher: sharper split between small and big
+LOGISTIC_CENTRE = 0.3      # fraction of the weight range where the split falls
 
 HUB_THRESHOLD = 2   # cross-section c/m edges a definition needs to count as a hub
 HUB_EDGE_TYPES = (ConnectionType.CONDITION, ConnectionType.MENTION)
@@ -191,7 +196,8 @@ def to_dot(course: Course) -> str:
             else ""
         )
         count = conditions + statements + proof_steps
-        label = f"{letter} {item.id} {count}" if count else f"{letter}&#160;{item.id}"
+        name = NAME_BREAK.sub(r"\1<BR/>", item.id, count=1)
+        label = f"{letter}&#160;{name}&#160;{count}" if count else f"{letter}&#160;{item.id}"
 
         if item.id in tags_of:
             tag_size = max(6, size // 1.5)
@@ -230,8 +236,8 @@ def to_svg(dot_text: str) -> str:
         input=dot_text, capture_output=True, text=True, check=True,
     ).stdout
     result = subprocess.run(["dot", "-Tsvg"], input=staggered, capture_output=True, text=True, check=True)
-    return result.stdout.replace("<svg ", '<svg xml:space="preserve" ', 1)
-
+    svg =  result.stdout.replace("<svg ", '<svg xml:space="preserve" ', 1)
+    return SPLIT_NAME.sub(r"\1<tspan\2>\3</tspan></text>", svg)
 
 # Command-line entry point: export a notes file's graph.
 # Diagnostics go to standard error. With -o, the graph is written as SVG;
