@@ -456,6 +456,12 @@ def find_connections(item: Item, state:ParseState) -> None:
                 else:
                     text, line_num = value, item.line_num
 
+                # Link fields without brackets are typos
+                if attr in LINK_FIELDS and text.strip() and not WIKILINK.search(text):
+                    report(state, line_num, Severity.ERROR,
+                           f"{attr!r} in {item.id!r} has no [[ ]] link; nothing connected")
+
+
                 # Brackets left over after removing real links are typos
                 leftover = WIKILINK.sub("", text)
                 if "[[" in leftover or "]]" in leftover:
