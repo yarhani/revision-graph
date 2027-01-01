@@ -2,7 +2,7 @@
 
 Version 0.1.0, 2027-01-01
 
-This document describes the Markdown files that the parser reads. Each file holds the notes for one course and becomes one graph: items are nodes, and links between items are edges. It has two parts: the **rules** are what the parser reads (breaking one changes the graph or produces a report), and the **conventions** are not checked -- those are chosen to keep files consistent, to make the structure of the notes clear and to keep the counts in the graph meaningful.
+This document describes the Markdown files that the parser reads. Each file holds the notes for one course and becomes one graph: items are nodes, and links between items are edges. It has two parts: **rules** are what the parser reads; breaking one changes the graph or produces a report. The **conventions** are not checked; those are chosen to keep files consistent, to make the structure of the notes clear and to keep the counts in the graph meaningful.
 
 The parser stores more than the exported graph shows. The graph shows each item's type, ID, counts of top-level entries and edges. The full text and nesting of every entry, including proof steps, notes and warnings, are stored for a planned [interactive view](https://github.com/yarhani/revision-graph/issues/31), as are `num`, `aliases` and `check`.
 
