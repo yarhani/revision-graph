@@ -156,7 +156,7 @@ def to_dot(course: Course) -> str:
     items = course.items.values()
     connections = course.connections
 
-    lines = [f'digraph "{course.code}" {{', 'mclimit=4;', 'node [fontname="DejaVu Sans Mono", fontsize=15];', 'splines=polyline', 'edge [fontname="DejaVu Sans Mono", fontsize=15];' ]
+    lines = [f'digraph "{course.code}" {{', 'mclimit=4;', 'node [fontname="DejaVu Sans Mono", fontsize=15];', 'nodesep=0.1', 'splines=polyline', 'edge [fontname="DejaVu Sans Mono", fontsize=15];' ]
 
     # Compute all node weights first, so fontsize can be scaled to the min and max weights
     holders_of = {
