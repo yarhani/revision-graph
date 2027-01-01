@@ -105,7 +105,7 @@ def edge_counts(connections) -> Counter:
 
 
 def revision_weight(item, holders, edges: Counter) -> float:
-    """Font size growing with how much an item asks to revise, from 8 to 20."""
+    """Font size growing with how much an item asks to revise."""
     def total(attr: str) -> int:
         return sum(
             sum(1 for entry in getattr(h, attr) if entry.depth == 0)
