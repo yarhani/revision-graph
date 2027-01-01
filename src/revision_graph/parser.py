@@ -540,9 +540,7 @@ def parse_file(path: str) -> tuple[Course, list[Diagnostic]]:
     state = ParseState()
     for labeled_line in label_lines(lines):
         handle_line(labeled_line, state)
-
-    # TODO: additional error checks -- warn missing num, warn clause without conclusions,
-    # warn missing proof, warn alias mention without link (move them into find connections???)
+     
 
     for item in state.items.values():
         find_connections(item, state)
